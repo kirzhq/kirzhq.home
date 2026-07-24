@@ -228,9 +228,30 @@ function MonthView({ cursor, events, onCreate }: { cursor: Date; events: GoogleE
 
 function WeekView({ start, events, onEdit, onDelete }: { start: Date; events: GoogleEvent[]; onEdit: (event: GoogleEvent) => void; onDelete: (id: string) => void }) {
   const days = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setDate(day.getDate() + index); return day })
-  return <section className="week-calendar">{days.map((day) => <div key={key(day)}><header><span>{weekDays[(day.getDay() + 6) % 7]}</span><b>{day.getDate()}</b></header>
-    <div>{events.filter((event) => key(eventDate(event)) === key(day)).map((event) => <article key={event.id} onClick={() => onEdit(event)}><time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time><strong>{event.summary || 'Без названия'}</strong><button onClick={(click) => { click.stopPropagation(); void onDelete(event.id) }}><Trash2 size={14} /></button></article>)}</div>
-  </div>)}</section>
+  const hours = Array.from({ length: 24 }, (_, hour) => hour)
+  const now = new Date()
+  return <section className="week-calendar">
+    <div className="week-corner">MSK</div>
+    {days.map((day) => <header key={`head-${key(day)}`} className={key(day) === key(now) ? 'current-day' : ''}>
+      <span>{weekDays[(day.getDay() + 6) % 7]}</span><b>{day.getDate()}</b>
+    </header>)}
+    <div className="week-time-axis">{hours.map((hour) => <span key={hour} style={{ top: `${hour * 48}px` }}>{String(hour).padStart(2, '0')}:00</span>)}</div>
+    {days.map((day) => <div className="week-day-column" key={key(day)}>
+      {hours.map((hour) => <i className="week-hour-line" style={{ top: `${hour * 48}px` }} key={hour} />)}
+      {key(day) === key(now) && <div className="current-time-line" style={{ top: `${(now.getHours() * 60 + now.getMinutes()) * .8}px` }}><i /></div>}
+      {events.filter((event) => key(eventDate(event)) === key(day)).map((event) => {
+        const eventStart = eventDate(event)
+        const eventEnd = new Date(event.end.dateTime ?? event.start.dateTime ?? `${event.end.date}T01:00:00`)
+        const startMinute = event.start.dateTime ? eventStart.getHours() * 60 + eventStart.getMinutes() : 0
+        const duration = event.start.dateTime ? Math.max(30, (eventEnd.getTime() - eventStart.getTime()) / 60000) : 60
+        return <article key={event.id} style={{ top: `${startMinute * .8}px`, height: `${duration * .8}px` }} onClick={() => onEdit(event)}>
+          <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventStart) : 'Весь день'}</time>
+          <strong>{event.summary || 'Без названия'}</strong>
+          <button onClick={(click) => { click.stopPropagation(); void onDelete(event.id) }}><Trash2 size={14} /></button>
+        </article>
+      })}
+    </div>)}
+  </section>
 }
 
 function AgendaView({ events, onEdit, onDelete }: { events: GoogleEvent[]; onEdit: (event: GoogleEvent) => void; onDelete: (id: string) => void }) {

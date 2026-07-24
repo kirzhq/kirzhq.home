@@ -42,7 +42,8 @@ public class SecurityConfig {
 
         return http
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/login", "/login.css", "/login-passkey.js", "/error", "/favicon.ico").permitAll()
+                        .requestMatchers("/login", "/login.css", "/login-passkey.js", "/api/auth/check",
+                                "/error", "/favicon.ico").permitAll()
                         .anyRequest().authenticated())
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form
@@ -96,4 +97,3 @@ public class SecurityConfig {
         }
     }
 }
-

@@ -1,0 +1,54 @@
+package com.kirzhq.home;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/notes")
+public class NoteController {
+    private final NoteRepository notes;
+
+    public NoteController(NoteRepository notes) {
+        this.notes = notes;
+    }
+
+    @GetMapping
+    List<NoteRepository.Note> list() {
+        return notes.findAll();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    NoteRepository.Note create(@RequestBody CreateNote request) {
+        String text = request.text() == null ? "" : request.text().trim();
+        if (text.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Текст заметки не может быть пустым");
+        }
+        if (text.length() > 10_000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Заметка слишком длинная");
+        }
+        return notes.create(text);
+    }
+
+    @DeleteMapping("/{id}")
+    Map<String, Boolean> delete(@PathVariable long id) {
+        if (!notes.delete(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Заметка не найдена");
+        }
+        return Map.of("deleted", true);
+    }
+
+    record CreateNote(String text) {
+    }
+}

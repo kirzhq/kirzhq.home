@@ -19,7 +19,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 type Theme = 'light' | 'dark'
 type CalendarEvent = { id: string; date: string; title: string }
-type Note = { id: string; text: string; createdAt: string }
+type Note = { id: number; text: string; createdAt: string }
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
@@ -65,8 +65,10 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(() => dateKey(now))
   const [events, setEvents] = useState<CalendarEvent[]>(() => readStorage('home-calendar-events', []))
   const [eventTitle, setEventTitle] = useState('')
-  const [notes, setNotes] = useState<Note[]>(() => readStorage('home-notes', []))
+  const [notes, setNotes] = useState<Note[]>([])
   const [noteText, setNoteText] = useState('')
+  const [notesLoading, setNotesLoading] = useState(true)
+  const [notesError, setNotesError] = useState('')
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -79,7 +81,19 @@ function App() {
   }, [])
 
   useEffect(() => localStorage.setItem('home-calendar-events', JSON.stringify(events)), [events])
-  useEffect(() => localStorage.setItem('home-notes', JSON.stringify(notes)), [notes])
+  useEffect(() => {
+    fetch('/api/notes')
+      .then((response) => {
+        if (!response.ok) throw new Error('Не удалось загрузить заметки')
+        return response.json() as Promise<Note[]>
+      })
+      .then((items) => {
+        setNotes(items)
+        setNotesError('')
+      })
+      .catch(() => setNotesError('Не удалось загрузить заметки'))
+      .finally(() => setNotesLoading(false))
+  }, [])
 
   const time = useMemo(
     () => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(now),
@@ -118,12 +132,45 @@ function App() {
     setEventTitle('')
   }
 
-  function addNote(event: React.FormEvent) {
+  function csrfToken() {
+    const value = document.cookie.split('; ')
+      .find((item) => item.startsWith('XSRF-TOKEN='))
+      ?.split('=').slice(1).join('=')
+    return value ? decodeURIComponent(value) : ''
+  }
+
+  async function addNote(event: React.FormEvent) {
     event.preventDefault()
     const text = noteText.trim()
     if (!text) return
-    setNotes((current) => [{ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() }, ...current])
-    setNoteText('')
+    try {
+      const response = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+        body: JSON.stringify({ text }),
+      })
+      if (!response.ok) throw new Error('Не удалось сохранить заметку')
+      const created = await response.json() as Note
+      setNotes((current) => [created, ...current])
+      setNoteText('')
+      setNotesError('')
+    } catch {
+      setNotesError('Не удалось сохранить заметку')
+    }
+  }
+
+  async function deleteNote(id: number) {
+    try {
+      const response = await fetch(`/api/notes/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-XSRF-TOKEN': csrfToken() },
+      })
+      if (!response.ok) throw new Error('Не удалось удалить заметку')
+      setNotes((current) => current.filter((item) => item.id !== id))
+      setNotesError('')
+    } catch {
+      setNotesError('Не удалось удалить заметку')
+    }
   }
 
   return (
@@ -217,12 +264,13 @@ function App() {
               <button type="submit"><Plus size={18} /> Сохранить заметку</button>
             </form>
             <div className="saved-notes">
-              <div className="saved-notes-title"><strong>Сохранённые</strong><span>{notes.length ? 'Новые сверху' : 'Пока пусто'}</span></div>
+              <div className="saved-notes-title"><strong>Сохранённые</strong><span>{notesLoading ? 'Загрузка…' : notes.length ? 'Новые сверху' : 'Пока пусто'}</span></div>
+              {notesError && <p className="notes-error">{notesError}</p>}
               {notes.map((note) => (
                 <article className="note-item" key={note.id}>
                   <p>{note.text}</p>
                   <footer><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time>
-                    <button type="button" onClick={() => setNotes((current) => current.filter((item) => item.id !== note.id))} aria-label="Удалить заметку"><Trash2 size={15} /></button>
+                    <button type="button" onClick={() => void deleteNote(note.id)} aria-label="Удалить заметку"><Trash2 size={15} /></button>
                   </footer>
                 </article>
               ))}

@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Map;
 
@@ -120,7 +121,7 @@ public class GoogleCalendarService {
                 "refresh_token", token.refreshToken(), "grant_type", "refresh_token"));
         String accessToken = requiredText(response, "access_token");
         jdbc.update("update home_google_calendar_token set access_token = ?, expires_at = ?, updated_at = now() where id = 1",
-                accessToken, Instant.now().plusSeconds(response.path("expires_in").asLong(3600) - 30));
+                accessToken, Timestamp.from(Instant.now().plusSeconds(response.path("expires_in").asLong(3600) - 30)));
         return accessToken;
     }
 
@@ -148,7 +149,7 @@ public class GoogleCalendarService {
                 values (1, ?, ?, ?, now()) on conflict (id) do update set access_token = excluded.access_token,
                 refresh_token = coalesce(excluded.refresh_token, home_google_calendar_token.refresh_token),
                 expires_at = excluded.expires_at, updated_at = now()
-                """, access, refresh, Instant.now().plusSeconds(expiresIn - 30));
+                """, access, refresh, Timestamp.from(Instant.now().plusSeconds(expiresIn - 30)));
     }
     private void requireConfigured() {
         if (!configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,

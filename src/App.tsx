@@ -16,6 +16,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import CalendarPage from './CalendarPage'
 
 type Theme = 'light' | 'dark'
 type CalendarEvent = { id: string; date: string; title: string }
@@ -173,6 +174,10 @@ function App() {
     }
   }
 
+  if (window.location.pathname === '/calendar') {
+    return <CalendarPage theme={theme} setTheme={setTheme} />
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -223,7 +228,7 @@ function App() {
         <section className="workspace-grid">
           <article className="workspace-card calendar-card">
             <div className="widget-heading">
-              <div><span className="widget-icon blue"><CalendarDays size={21} /></span><div><p className="eyebrow">Планы</p><h2>Календарь</h2></div></div>
+              <a className="calendar-open-link" href="/calendar"><span className="widget-icon blue"><CalendarDays size={21} /></span><div><p className="eyebrow">Планы</p><h2>Календарь</h2></div></a>
               <div className="month-switcher">
                 <button type="button" onClick={() => setShownMonth(new Date(shownMonth.getFullYear(), shownMonth.getMonth() - 1, 1))} aria-label="Предыдущий месяц"><ArrowLeft size={18} /></button>
                 <strong>{new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(shownMonth)}</strong>

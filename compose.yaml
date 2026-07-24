@@ -1,8 +1,9 @@
 name: kirzhq-home
 
 services:
-  home:
+  frontend:
     build: .
+    container_name: kirzhq-home-frontend
     restart: unless-stopped
     ports:
       - "127.0.0.1:8081:80"
@@ -12,4 +13,35 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+    networks:
+      - web
+
+  backend:
+    build:
+      context: ./backend
+    container_name: kirzhq-home-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-finance_tracker}
+      DATABASE_USER: ${POSTGRES_USER:-finance}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      AUTH_USERNAME: ${AUTH_USERNAME:-kirzhq}
+      AUTH_SETUP_PASSWORD: ${AUTH_SETUP_PASSWORD:?Set AUTH_SETUP_PASSWORD in .env}
+      AUTH_RP_ID: ${AUTH_RP_ID:-localhost}
+      AUTH_ORIGIN: ${AUTH_ORIGIN:-http://localhost}
+      SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-localhost}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks:
+      - private
+      - web
+
+networks:
+  private:
+    external: true
+    name: kirzhq-fin_private
+  web:
+    external: true
+    name: kirzhq-fin_web
 

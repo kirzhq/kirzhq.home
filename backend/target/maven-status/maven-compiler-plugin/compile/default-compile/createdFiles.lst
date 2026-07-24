@@ -1,0 +1,4 @@
+com/kirzhq/home/HomeAuthApplication.class
+com/kirzhq/home/SecurityConfig$CsrfCookieFilter.class
+com/kirzhq/home/LoginController.class
+com/kirzhq/home/SecurityConfig.class

@@ -118,6 +118,7 @@ button { color: inherit; }
   background: var(--surface);
   cursor: pointer;
   transition: 180ms ease;
+  text-decoration: none;
 }
 
 .icon-button:hover { background: var(--surface-hover); transform: translateY(-1px); }
@@ -288,7 +289,7 @@ footer {
   .topbar { height: 80px; }
   .brand { font-size: 19px; }
   .brand-mark { width: 42px; height: 42px; }
-  .status-pill, .topbar-actions .icon-button:last-of-type { display: none; }
+  .status-pill, .topbar-actions .icon-button:nth-of-type(2) { display: none; }
   main { padding: 48px 0; }
   .welcome { align-items: flex-start; flex-direction: column; gap: 28px; margin-bottom: 52px; }
   h1 { font-size: 40px; }
@@ -299,4 +300,3 @@ footer {
   .summary-panel { align-items: stretch; flex-direction: column; }
   .summary-panel > a { justify-content: center; }
 }
-

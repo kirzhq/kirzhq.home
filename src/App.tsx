@@ -7,7 +7,8 @@ import {
   Mail,
   Moon,
   NotebookPen,
-  Settings,
+  KeyRound,
+  LogOut,
   Sparkles,
   Sun,
 } from 'lucide-react'
@@ -99,6 +100,17 @@ function App() {
     [now],
   )
 
+  async function signOut() {
+    const token = document.cookie.split('; ')
+      .find((item) => item.startsWith('XSRF-TOKEN='))
+      ?.split('=').slice(1).join('=')
+    await fetch('/logout', {
+      method: 'POST',
+      headers: token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {},
+    })
+    window.location.assign('/login')
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -116,8 +128,11 @@ function App() {
           >
             {theme === 'dark' ? <Sun size={21} /> : <Moon size={21} />}
           </button>
-          <button className="icon-button" type="button" aria-label="Настройки">
-            <Settings size={21} />
+          <a className="icon-button" href="/webauthn/register" aria-label="Управление Touch ID">
+            <KeyRound size={21} />
+          </a>
+          <button className="icon-button" type="button" onClick={signOut} aria-label="Выйти">
+            <LogOut size={20} />
           </button>
           <span className="avatar">К</span>
         </div>

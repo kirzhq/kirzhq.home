@@ -1,0 +1,33 @@
+spring:
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/finance_tracker}
+    username: ${DATABASE_USER:finance}
+    password: ${DATABASE_PASSWORD:finance}
+    hikari:
+      maximum-pool-size: 4
+  session:
+    jdbc:
+      initialize-schema: never
+    timeout: 30d
+
+server:
+  port: 8080
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: KIRZHQ_SESSION
+        domain: ${SESSION_COOKIE_DOMAIN:localhost}
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+
+app:
+  auth:
+    username: ${AUTH_USERNAME:kirzhq}
+    setup-password: ${AUTH_SETUP_PASSWORD:local-setup-only}
+    rp-id: ${AUTH_RP_ID:localhost}
+    origin: ${AUTH_ORIGIN:http://localhost}
+

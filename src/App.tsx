@@ -212,11 +212,11 @@ function App() {
               <div className="card-copy"><h3>Финансы</h3><p>Расходы, доходы, долги и автомобиль</p></div>
               <span className="card-action">Открыть сервис <ArrowUpRight size={18} /></span>
             </a>
-            <article className="service-card mail-card">
+            <a className="service-card available mail-card" href="https://mail.kirzhq.ru">
               <span className="service-icon coral"><Mail size={26} /></span>
-              <div className="card-copy"><h3>Почта</h3><p>Письма с личного домена появятся здесь после подключения Mail.ru.</p></div>
-              <span className="card-action">В планах</span>
-            </article>
+              <div className="card-copy"><h3>Почта</h3><p>Читать и отправлять письма с личного домена через Mail.ru.</p></div>
+              <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
+            </a>
           </div>
         </section>
 

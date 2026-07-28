@@ -156,8 +156,10 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 .full-month-calendar > button > b { display: grid; width: 28px; height: 28px; place-items: center; margin-left: auto; border-radius: 10px; font-size: 12px; }
 .full-month-calendar > button.today > b { color: white; background: var(--primary); }
 .full-month-calendar > button > div { display: grid; gap: 4px; margin-top: 5px; }
-.full-month-calendar > button span { display: block; overflow: hidden; padding: 5px 7px; border-radius: 7px; color: var(--text); background: rgba(122,104,245,.13); font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.full-month-calendar > button span { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; padding: 5px 7px; border-radius: 7px; color: var(--text); background: rgba(122,104,245,.13); font-size: 10px; font-weight: 700; white-space: nowrap; }
 .full-month-calendar > button span i { display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: var(--primary); }
+.full-month-calendar > button span time { flex: 0 0 auto; color: var(--primary); font-size: 9px; font-style: normal; font-weight: 800; }
+.full-month-calendar > button span em { min-width: 0; overflow: hidden; font-style: normal; text-overflow: ellipsis; }
 .full-month-calendar > button small { color: var(--muted); font-size: 10px; }
 .week-calendar { display: grid; grid-template-columns: 64px repeat(7, minmax(130px, 1fr)); grid-template-rows: 68px 1152px; max-height: calc(100vh - 210px); overflow: auto; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
 .week-corner, .week-calendar > header { position: sticky; z-index: 8; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
@@ -168,7 +170,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 .week-calendar header.current-day b { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 12px; color: white; background: var(--primary); }
 .week-time-axis { position: sticky; z-index: 6; left: 0; height: 1152px; border-right: 1px solid var(--border); background: var(--surface); }
 .week-time-axis span { position: absolute; right: 9px; height: 20px; color: var(--muted); font-size: 9px; transform: translateY(-7px); }
-.week-day-column { position: relative; min-width: 130px; height: 1152px; border-right: 1px solid var(--border); }
+.week-day-column { position: relative; min-width: 130px; height: 1152px; border-right: 1px solid var(--border); cursor: crosshair; }
 .week-day-column:last-child { border-right: 0; }
 .week-hour-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--border); }
 .week-calendar article { position: absolute; z-index: 3; left: 5px; right: 5px; display: grid; align-content: start; gap: 2px; min-height: 24px; padding: 5px 7px; overflow: hidden; border-left: 3px solid var(--primary); border-radius: 7px; background: color-mix(in srgb, var(--primary) 18%, var(--surface)); cursor: pointer; }
@@ -226,7 +228,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .calendar-view-switch { display: grid; grid-template-columns: repeat(3, 1fr); }
   .google-connect-card { grid-template-columns: auto 1fr; }.google-connect-card > a, .google-waiting { grid-column: 1 / -1; text-align: center; }
   .full-month-calendar > button { min-height: 76px; padding: 5px; }
-  .full-month-calendar > button span { padding: 3px; font-size: 0; }.full-month-calendar > button span i { margin: 0; }
+  .full-month-calendar > button span { gap: 2px; padding: 3px; font-size: 0; }.full-month-calendar > button span i { margin: 0; }.full-month-calendar > button span time { font-size: 8px; }
   .full-weekday { padding: 9px 2px; }
   .event-time-row { grid-template-columns: 1fr; }
 }

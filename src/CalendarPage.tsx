@@ -133,6 +133,12 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
     else setError('Не удалось удалить событие')
   }
 
+  function createEventAt(date: string, startTime = '10:00', endTime = '11:00') {
+    setEditingId(null)
+    setForm((current) => ({ ...current, date, startTime, endTime, summary: '', description: '' }))
+    setEditorOpen(true)
+  }
+
   function move(amount: number) {
     const next = new Date(cursor)
     if (view === 'week') next.setDate(next.getDate() + amount * 7)
@@ -154,7 +160,7 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
         <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
           {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         </button>
-        {status?.connected && <button className="calendar-primary" onClick={() => { setEditingId(null); setForm((current) => ({ ...current, date: key(cursor), summary: '', description: '' })); setEditorOpen(true) }}><Plus size={18} /> Событие</button>}
+        {status?.connected && <button className="calendar-primary" onClick={() => createEventAt(key(cursor))}><Plus size={18} /> Событие</button>}
       </div>
     </header>
 
@@ -186,8 +192,8 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
       {error && <div className="calendar-error">{error}<button onClick={() => setError('')}><X size={16} /></button></div>}
       {status?.connected && <>
         {loading && <div className="calendar-loading"><RefreshCw size={18} /> Обновляю события…</div>}
-        {view === 'month' && <MonthView cursor={cursor} events={events} onCreate={(date) => { setEditingId(null); setForm((current) => ({ ...current, date, summary: '', description: '' })); setEditorOpen(true) }} />}
-        {view === 'week' && <WeekView start={range.start} events={events} onEdit={editEvent} onDelete={deleteEvent} />}
+        {view === 'month' && <MonthView cursor={cursor} events={events} onCreate={(date) => createEventAt(date)} />}
+        {view === 'week' && <WeekView start={range.start} events={events} onCreate={createEventAt} onEdit={editEvent} onDelete={deleteEvent} />}
         {view === 'agenda' && <AgendaView events={events} onEdit={editEvent} onDelete={deleteEvent} />}
       </>}
     </main>
@@ -219,24 +225,42 @@ function MonthView({ cursor, events, onCreate }: { cursor: Date; events: GoogleE
       return <button key={key(day)} className={`${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''}`}
         onDoubleClick={() => onCreate(key(day))}>
         <b>{day.getDate()}</b>
-        <div>{items.slice(0, 3).map((event) => <span key={event.id}><i />{event.summary || 'Без названия'}</span>)}
+        <div>{items.slice(0, 3).map((event) => <span key={event.id}><i />
+          <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time>
+          <em>{event.summary || 'Без названия'}</em>
+        </span>)}
           {items.length > 3 && <small>Ещё {items.length - 3}</small>}</div>
       </button>
     })}
   </section>
 }
 
-function WeekView({ start, events, onEdit, onDelete }: { start: Date; events: GoogleEvent[]; onEdit: (event: GoogleEvent) => void; onDelete: (id: string) => void }) {
+function WeekView({ start, events, onCreate, onEdit, onDelete }: {
+  start: Date
+  events: GoogleEvent[]
+  onCreate: (date: string, startTime: string, endTime: string) => void
+  onEdit: (event: GoogleEvent) => void
+  onDelete: (id: string) => void
+}) {
   const days = Array.from({ length: 7 }, (_, index) => { const day = new Date(start); day.setDate(day.getDate() + index); return day })
   const hours = Array.from({ length: 24 }, (_, hour) => hour)
   const now = new Date()
+  function createAt(event: React.MouseEvent<HTMLDivElement>, day: Date) {
+    if ((event.target as HTMLElement).closest('article')) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const rawMinutes = (event.clientY - bounds.top) / .8
+    const startMinutes = Math.min(23 * 60 + 30, Math.max(0, Math.floor(rawMinutes / 30) * 30))
+    const endMinutes = Math.min(24 * 60 - 1, startMinutes + 60)
+    const formatTime = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    onCreate(key(day), formatTime(startMinutes), formatTime(endMinutes))
+  }
   return <section className="week-calendar">
     <div className="week-corner">MSK</div>
     {days.map((day) => <header key={`head-${key(day)}`} className={key(day) === key(now) ? 'current-day' : ''}>
       <span>{weekDays[(day.getDay() + 6) % 7]}</span><b>{day.getDate()}</b>
     </header>)}
     <div className="week-time-axis">{hours.map((hour) => <span key={hour} style={{ top: `${hour * 48}px` }}>{String(hour).padStart(2, '0')}:00</span>)}</div>
-    {days.map((day) => <div className="week-day-column" key={key(day)}>
+    {days.map((day) => <div className="week-day-column" key={key(day)} onClick={(event) => createAt(event, day)}>
       {hours.map((hour) => <i className="week-hour-line" style={{ top: `${hour * 48}px` }} key={hour} />)}
       {key(day) === key(now) && <div className="current-time-line" style={{ top: `${(now.getHours() * 60 + now.getMinutes()) * .8}px` }}><i /></div>}
       {events.filter((event) => key(eventDate(event)) === key(day)).map((event) => {
@@ -244,7 +268,7 @@ function WeekView({ start, events, onEdit, onDelete }: { start: Date; events: Go
         const eventEnd = new Date(event.end.dateTime ?? event.start.dateTime ?? `${event.end.date}T01:00:00`)
         const startMinute = event.start.dateTime ? eventStart.getHours() * 60 + eventStart.getMinutes() : 0
         const duration = event.start.dateTime ? Math.max(30, (eventEnd.getTime() - eventStart.getTime()) / 60000) : 60
-        return <article key={event.id} style={{ top: `${startMinute * .8}px`, height: `${duration * .8}px` }} onClick={() => onEdit(event)}>
+        return <article key={event.id} style={{ top: `${startMinute * .8}px`, height: `${duration * .8}px` }} onClick={(click) => { click.stopPropagation(); onEdit(event) }}>
           <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventStart) : 'Весь день'}</time>
           <strong>{event.summary || 'Без названия'}</strong>
           <button onClick={(click) => { click.stopPropagation(); void onDelete(event.id) }}><Trash2 size={14} /></button>

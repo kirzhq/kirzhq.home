@@ -192,7 +192,7 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
       {error && <div className="calendar-error">{error}<button onClick={() => setError('')}><X size={16} /></button></div>}
       {status?.connected && <>
         {loading && <div className="calendar-loading"><RefreshCw size={18} /> Обновляю события…</div>}
-        {view === 'month' && <MonthView cursor={cursor} events={events} onCreate={(date) => createEventAt(date)} />}
+        {view === 'month' && <MonthView cursor={cursor} events={events} onCreate={(date) => createEventAt(date)} onEdit={editEvent} />}
         {view === 'week' && <WeekView start={range.start} events={events} onCreate={createEventAt} onEdit={editEvent} onDelete={deleteEvent} />}
         {view === 'agenda' && <AgendaView events={events} onEdit={editEvent} onDelete={deleteEvent} />}
       </>}
@@ -213,7 +213,12 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
   </div>
 }
 
-function MonthView({ cursor, events, onCreate }: { cursor: Date; events: GoogleEvent[]; onCreate: (date: string) => void }) {
+function MonthView({ cursor, events, onCreate, onEdit }: {
+  cursor: Date
+  events: GoogleEvent[]
+  onCreate: (date: string) => void
+  onEdit: (event: GoogleEvent) => void
+}) {
   const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
   const offset = (first.getDay() + 6) % 7
   const gridStart = new Date(first); gridStart.setDate(first.getDate() - offset)
@@ -223,9 +228,13 @@ function MonthView({ cursor, events, onCreate }: { cursor: Date; events: GoogleE
     {days.map((day) => {
       const items = events.filter((event) => key(eventDate(event)) === key(day))
       return <button key={key(day)} className={`${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''}`}
-        onDoubleClick={() => onCreate(key(day))}>
+        onClick={() => onCreate(key(day))}>
         <b>{day.getDate()}</b>
-        <div>{items.slice(0, 3).map((event) => <span key={event.id}><i />
+        <div>{items.slice(0, 3).map((event) => <span key={event.id} role="button" tabIndex={0}
+          onClick={(click) => { click.stopPropagation(); onEdit(event) }}
+          onDoubleClick={(click) => click.stopPropagation()}
+          onKeyDown={(keyboard) => { if (keyboard.key === 'Enter' || keyboard.key === ' ') { keyboard.preventDefault(); keyboard.stopPropagation(); onEdit(event) } }}>
+          <i />
           <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time>
           <em>{event.summary || 'Без названия'}</em>
         </span>)}

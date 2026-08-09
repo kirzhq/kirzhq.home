@@ -2,6 +2,7 @@ const button = document.querySelector('#passkey-signin');
 const status = document.querySelector('#passkey-status');
 const errorMessage = document.querySelector('#error-message');
 const csrfField = document.querySelector('#csrf-field');
+const passwordDetails = document.querySelector('details');
 
 function cookie(name) {
   return document.cookie.split('; ').find((item) => item.startsWith(`${name}=`))
@@ -69,7 +70,10 @@ async function signInWithPasskey() {
 
 const csrf = cookie('XSRF-TOKEN');
 if (csrfField && csrf) csrfField.value = decodeURIComponent(csrf);
-if (new URLSearchParams(window.location.search).has('error')) errorMessage.hidden = false;
+if (new URLSearchParams(window.location.search).has('error')) {
+  errorMessage.hidden = false;
+  passwordDetails.open = true;
+}
 if (!window.PublicKeyCredential) {
   button.disabled = true;
   status.classList.add('error');

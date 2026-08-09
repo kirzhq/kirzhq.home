@@ -133,8 +133,14 @@ public class GoogleCalendarService {
             HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create(TOKEN_URL))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() < 200 || response.statusCode() >= 300)
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                JsonNode error = json.readTree(response.body());
+                if (fields.containsKey("refresh_token") && "invalid_grant".equals(error.path("error").asText())) {
+                    disconnect();
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Подключите Google Calendar заново");
+                }
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Google не принял OAuth-запрос");
+            }
             return json.readTree(response.body());
         } catch (ResponseStatusException exception) {
             throw exception;

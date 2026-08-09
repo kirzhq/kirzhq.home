@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, Moon, Plus, RefreshCw, Sun, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, Moon, Plus, RefreshCw, Sun, Trash2, Unplug, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 type Theme = 'light' | 'dark'
@@ -73,12 +73,18 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
     try {
       const query = new URLSearchParams({ timeMin: range.start.toISOString(), timeMax: range.end.toISOString() })
       const response = await fetch(`/api/calendar/events?${query}`)
-      if (!response.ok) throw new Error()
+      if (response.status === 409) {
+        setStatus((current) => current ? { ...current, connected: false } : current)
+        throw new Error('reconnect')
+      }
+      if (!response.ok) throw new Error('load')
       const body = await response.json()
       setEvents(body.items ?? [])
       setError('')
-    } catch {
-      setError('Не удалось загрузить события Google Calendar')
+    } catch (requestError) {
+      setError(requestError instanceof Error && requestError.message === 'reconnect'
+        ? 'Срок подключения Google истёк. Подключите календарь заново.'
+        : 'Не удалось загрузить события Google Calendar')
     } finally {
       setLoading(false)
     }
@@ -133,6 +139,17 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
     else setError('Не удалось удалить событие')
   }
 
+  async function disconnectGoogle() {
+    if (!window.confirm('Отключить Google Calendar? События в Google не удалятся.')) return
+    const response = await fetch('/api/calendar/google/disconnect', {
+      method: 'POST', headers: { 'X-XSRF-TOKEN': csrf() },
+    })
+    if (!response.ok) return setError('Не удалось отключить Google Calendar')
+    setEvents([])
+    setStatus((current) => current ? { ...current, connected: false } : current)
+    setError('')
+  }
+
   function createEventAt(date: string, startTime = '10:00', endTime = '11:00') {
     setEditingId(null)
     setForm((current) => ({ ...current, date, startTime, endTime, summary: '', description: '' }))
@@ -160,6 +177,7 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
         <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
           {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         </button>
+        {status?.connected && <button className="calendar-secondary" onClick={() => void disconnectGoogle()}><Unplug size={17} /> Отключить Google</button>}
         {status?.connected && <button className="calendar-primary" onClick={() => createEventAt(key(cursor))}><Plus size={18} /> Событие</button>}
       </div>
     </header>
@@ -185,7 +203,7 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
             ? 'События появятся здесь и будут синхронизироваться с Google в обе стороны.'
             : 'Интеграция готова. Осталось добавить OAuth Client ID и Client Secret на сервер.'}</p></div>
         {status?.configured
-          ? <a href="/api/calendar/google/connect">Подключить Google</a>
+          ? <a href="/api/calendar/google/connect">{error.includes('истёк') ? 'Подключить заново' : 'Подключить Google'}</a>
           : <span className="google-waiting">Нужны ключи Google</span>}
       </section>}
 

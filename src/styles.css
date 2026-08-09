@@ -133,7 +133,10 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 .calendar-brand p { margin: 0; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .calendar-brand h1 { margin: 1px 0 0; font-size: 22px; letter-spacing: -.03em; }
 .calendar-page-actions { gap: 10px; }
-.calendar-primary { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 16px; border: 0; border-radius: 12px; color: white; background: var(--primary); font-size: 13px; font-weight: 800; cursor: pointer; }
+.calendar-primary, .calendar-secondary { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 16px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.calendar-primary { border: 0; color: white; background: var(--primary); }
+.calendar-secondary { border: 1px solid var(--border); color: var(--muted); background: var(--surface); }
+.calendar-secondary:hover { color: var(--text); background: var(--surface-hover); }
 .calendar-main { width: min(1540px, 100%); margin: 0 auto; padding: 30px clamp(20px, 4vw, 54px) 60px; }
 .calendar-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
 .date-navigation { gap: 7px; }
@@ -231,7 +234,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .calendar > button { min-height: 46px; }
   .calendar-topbar { align-items: flex-start; }
   .calendar-brand { gap: 12px; }.calendar-back { font-size: 0; }.calendar-back svg { width: 21px; height: 21px; }
-  .calendar-page-actions .calendar-primary { font-size: 0; width: 42px; padding: 0; }
+  .calendar-page-actions .calendar-primary, .calendar-page-actions .calendar-secondary { font-size: 0; width: 42px; padding: 0; }
   .calendar-toolbar { align-items: stretch; flex-direction: column; }
   .date-navigation { flex-wrap: wrap; }.date-navigation h2 { order: -1; width: 100%; margin: 0 0 5px; }
   .calendar-view-switch { display: grid; grid-template-columns: repeat(3, 1fr); }

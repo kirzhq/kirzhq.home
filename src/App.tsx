@@ -201,7 +201,7 @@ function App() {
             aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}>
             {theme === 'dark' ? <Sun size={21} /> : <Moon size={21} />}
           </button>
-          <a className="icon-button" href="/webauthn/register" aria-label="Управление Touch ID"><KeyRound size={21} /></a>
+          <a className="icon-button" href="/webauthn/register" aria-label="Управление passkey"><KeyRound size={21} /></a>
           <button className="icon-button" type="button" onClick={signOut} aria-label="Выйти"><LogOut size={20} /></button>
           <span className="avatar">К</span>
         </div>
@@ -240,9 +240,9 @@ function App() {
           <div className="account-copy">
             <p className="eyebrow">Безопасность</p>
             <h2 id="account-title">Учётная запись</h2>
-            <p>{username ? `Вы вошли как ${username}. ` : ''}Добавьте Face ID с телефона или новый ключ входа для другого устройства.</p>
+            <p>{username ? `Вы вошли как ${username}. ` : ''}Добавьте новый passkey для телефона или другого устройства.</p>
           </div>
-          <a className="account-action" href="/webauthn/register"><Smartphone size={18} /> Добавить Face ID</a>
+          <a className="account-action" href="/webauthn/register"><Smartphone size={18} /> Добавить passkey</a>
         </section>
 
         <section className="workspace-grid">

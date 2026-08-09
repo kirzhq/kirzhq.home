@@ -21,7 +21,7 @@ function encode(value) {
 async function signInWithPasskey() {
   button.disabled = true;
   status.classList.remove('error');
-  status.textContent = 'Ожидаю подтверждение Face ID или Touch ID…';
+  status.textContent = 'Ожидаю подтверждение passkey…';
   try {
     const csrf = decodeURIComponent(cookie('XSRF-TOKEN') || '');
     const optionsResponse = await fetch('/webauthn/authenticate/options', {

@@ -11,6 +11,8 @@ import {
   Moon,
   NotebookPen,
   Plus,
+  ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
@@ -70,6 +72,14 @@ function App() {
   const [noteText, setNoteText] = useState('')
   const [notesLoading, setNotesLoading] = useState(true)
   const [notesError, setNotesError] = useState('')
+  const [username, setUsername] = useState('')
+
+  useEffect(() => {
+    fetch('/api/auth/session')
+      .then((response) => response.ok ? response.json() : Promise.reject())
+      .then((session: { username: string }) => setUsername(session.username))
+      .catch(() => setUsername(''))
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -223,6 +233,16 @@ function App() {
               <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
             </a>
           </div>
+        </section>
+
+        <section className="account-card" aria-labelledby="account-title">
+          <span className="account-icon"><ShieldCheck size={25} /></span>
+          <div className="account-copy">
+            <p className="eyebrow">Безопасность</p>
+            <h2 id="account-title">Учётная запись</h2>
+            <p>{username ? `Вы вошли как ${username}. ` : ''}Добавьте Face ID с телефона или новый ключ входа для другого устройства.</p>
+          </div>
+          <a className="account-action" href="/webauthn/register"><Smartphone size={18} /> Добавить Face ID</a>
         </section>
 
         <section className="workspace-grid">

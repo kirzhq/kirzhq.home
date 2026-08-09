@@ -20,13 +20,13 @@
 
       <button id="passkey-signin" class="passkey-button" type="button">
         <span class="touch-icon">⌾</span>
-        <span><strong>Войти с Touch ID</strong><small>Быстро и безопасно</small></span>
+        <span><strong>Войти с Face ID или Touch ID</strong><small>Passkey этого устройства</small></span>
         <span class="arrow">→</span>
       </button>
       <p id="passkey-status" class="status" aria-live="polite"></p>
 
-      <details>
-        <summary>Войти с кодом</summary>
+      <details open>
+        <summary>Войти по логину и паролю</summary>
         <form method="post" action="/login" id="password-form">
           <input type="hidden" name="_csrf" id="csrf-field">
           <label>Имя пользователя<input name="username" autocomplete="username webauthn" required></label>
@@ -41,4 +41,3 @@
   </main>
 </body>
 </html>
-

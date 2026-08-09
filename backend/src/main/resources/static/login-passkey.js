@@ -21,7 +21,7 @@ function encode(value) {
 async function signInWithPasskey() {
   button.disabled = true;
   status.classList.remove('error');
-  status.textContent = 'Ожидаю подтверждение Touch ID…';
+  status.textContent = 'Ожидаю подтверждение Face ID или Touch ID…';
   try {
     const csrf = decodeURIComponent(cookie('XSRF-TOKEN') || '');
     const optionsResponse = await fetch('/webauthn/authenticate/options', {
@@ -61,8 +61,8 @@ async function signInWithPasskey() {
   } catch (error) {
     status.classList.add('error');
     status.textContent = error.name === 'NotAllowedError'
-      ? 'Вход отменён или Touch ID не найден.'
-      : 'Не удалось войти с Touch ID. Используйте код доступа.';
+      ? 'Вход отменён или ключ входа не найден на этом устройстве.'
+      : 'Не удалось войти по passkey. Используйте логин и пароль.';
     button.disabled = false;
   }
 }
@@ -77,4 +77,3 @@ if (!window.PublicKeyCredential) {
 } else {
   button.addEventListener('click', signInWithPasskey);
 }
-

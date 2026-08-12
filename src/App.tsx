@@ -41,6 +41,7 @@ type CalendarEvent = { id: string; summary?: string; start: { date?: string; dat
 type Note = { id: number; text: string; createdAt: string; folderId: number | null }
 type NoteFolder = { id: number; name: string }
 type NoteRevision = { id: number; noteId: number; text: string; createdAt: string }
+type FolderDialog = { mode: 'create' | 'rename' | 'delete'; folder?: NoteFolder } | null
 type Passkey = { credentialId: string; label: string | null; created: string | null; lastUsed: string | null; transports: string; backupEligible: boolean; backupState: boolean }
 
 function greeting(hour: number) {
@@ -105,6 +106,9 @@ function App() {
   const [commandOpen, setCommandOpen] = useState(false)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [propertiesOpen, setPropertiesOpen] = useState(false)
+  const [folderDialog, setFolderDialog] = useState<FolderDialog>(null)
+  const [folderNameDraft, setFolderNameDraft] = useState('')
+  const [tagDraft, setTagDraft] = useState('')
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -172,28 +176,33 @@ function App() {
 
   function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false); setGraphOpen(false); setNoteTabs((current) => current.includes(id) ? current : [...current, id]) }
   function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true) }
-  async function createFolder() {
-    const name = window.prompt('Название новой папки')?.trim()
+  function openFolderDialog(mode: 'create' | 'rename' | 'delete', folder?: NoteFolder) {
+    setFolderMenuId(null)
+    setFolderNameDraft(mode === 'rename' && folder ? folder.name : '')
+    setFolderDialog({ mode, folder })
+  }
+  async function createFolder(name: string) {
+    name = name.trim()
     if (!name) return
     const response = await fetch('/api/notes/folders', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ name }) })
     if (!response.ok) return setNotesError('Не удалось создать папку')
     const folder = await response.json() as NoteFolder
-    setFolders((current) => [...current, folder]); setActiveFolderId(folder.id)
+    setFolders((current) => [...current, folder]); setActiveFolderId(folder.id); setFolderDialog(null)
   }
-  async function manageFolder(folder: NoteFolder) {
-    const action = window.prompt(`Папка «${folder.name}»\nВведите новое название или слово УДАЛИТЬ`)?.trim()
-    if (!action) return
-    if (action.toUpperCase() === 'УДАЛИТЬ') {
-      if (!window.confirm('Удалить папку? Заметки останутся в разделе «Все заметки».')) return
-      const response = await fetch(`/api/notes/folders/${folder.id}`, { method: 'DELETE', headers: { 'X-XSRF-TOKEN': csrfToken() } })
-      if (!response.ok) return setNotesError('Не удалось удалить папку')
-      setFolders((current) => current.filter((item) => item.id !== folder.id)); setNotes((current) => current.map((note) => note.folderId === folder.id ? { ...note, folderId: null } : note)); setActiveFolderId('all')
-      return
-    }
-    const response = await fetch(`/api/notes/folders/${folder.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ name: action }) })
+  async function renameFolder(folder: NoteFolder, name: string) {
+    name = name.trim()
+    if (!name || name === folder.name) return setFolderDialog(null)
+    const response = await fetch(`/api/notes/folders/${folder.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ name }) })
     if (!response.ok) return setNotesError('Не удалось переименовать папку')
     const updated = await response.json() as NoteFolder
-    setFolders((current) => current.map((item) => item.id === updated.id ? updated : item))
+    setFolders((current) => current.map((item) => item.id === updated.id ? updated : item)); setFolderDialog(null)
+  }
+  async function deleteFolder(folder: NoteFolder) {
+    const response = await fetch(`/api/notes/folders/${folder.id}`, { method: 'DELETE', headers: { 'X-XSRF-TOKEN': csrfToken() } })
+    if (!response.ok) return setNotesError('Не удалось удалить папку')
+    setFolders((current) => current.filter((item) => item.id !== folder.id))
+    setNotes((current) => current.map((note) => note.folderId === folder.id ? { ...note, folderId: null } : note))
+    setActiveFolderId('all'); setFolderDialog(null)
   }
   async function moveNote(folderId: string) {
     if (!selectedNote) return
@@ -230,9 +239,10 @@ function App() {
   }
   async function addNoteTag() {
     if (!selectedNote) return
-    const raw = window.prompt('Название тега')?.trim().replace(/^#/, '').replace(/\s+/g, '-')
+    const raw = tagDraft.trim().replace(/^#/, '').replace(/\s+/g, '-')
     if (!raw || selectedTags.includes(raw)) return
     await saveEditedNote(`${selectedNote.text.trimEnd()}\n\n#${raw}`)
+    setTagDraft('')
   }
   function closeTab(id: number) {
     setNoteTabs((current) => current.filter((item) => item !== id))
@@ -399,9 +409,9 @@ function App() {
             <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
             <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button><button onClick={() => setCommandOpen(true)} title="Команды"><Search size={18} /></button><button onClick={() => void openHistory()} title="История"><History size={18} /></button><button className={propertiesOpen ? 'active' : ''} onClick={() => setPropertiesOpen((current) => !current)} title="Свойства"><SlidersHorizontal size={18} /></button></div>
             <small>Пространство</small>
-            <div className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <div className={`folder-row ${activeFolderId === folder.id ? 'active' : ''}`} key={folder.id}><button onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button><button className="folder-menu" onClick={() => setFolderMenuId((current) => current === folder.id ? null : folder.id)} aria-label="Настройки папки"><MoreHorizontal size={16} /></button>{folderMenuId === folder.id && <div className="folder-popover"><button onClick={() => { setFolderMenuId(null); void manageFolder(folder) }}><Pencil size={14} />Переименовать или удалить</button></div>}</div>)}</div>
+            <div className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <div className={`folder-row ${activeFolderId === folder.id ? 'active' : ''}`} key={folder.id}><button onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button><button className="folder-menu" onClick={() => setFolderMenuId((current) => current === folder.id ? null : folder.id)} aria-label={`Действия с папкой ${folder.name}`}><MoreHorizontal size={16} /></button>{folderMenuId === folder.id && <div className="folder-popover"><button onClick={() => openFolderDialog('rename', folder)}><Pencil size={14} />Переименовать</button><button className="danger" onClick={() => openFolderDialog('delete', folder)}><Trash2 size={14} />Удалить</button></div>}</div>)}</div>
             {tags.length > 0 && <><small className="tags-label">Теги</small><div className="tag-list">{tags.map((tag) => <button className={activeTag === tag ? 'active' : ''} key={tag} onClick={() => setActiveTag((current) => current === tag ? null : tag)}><Hash size={13} />{tag}</button>)}</div></>}
-            <button className="new-folder" type="button" onClick={() => void createFolder()}><FolderPlus size={16} />Новая папка</button>
+            <button className="new-folder" type="button" onClick={() => openFolderDialog('create')}><FolderPlus size={16} />Новая папка</button>
           </nav>
           <aside className="notes-index">
             <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div><button type="button" onClick={() => setNotesOpen(false)} className="mobile-close"><X size={19} /></button></header>
@@ -416,12 +426,17 @@ function App() {
           {propertiesOpen && selectedNote && <aside className="note-properties">
             <header><div><small>Свойства</small><strong>{noteTitle(selectedNote.text)}</strong></div><button onClick={() => setPropertiesOpen(false)}><X size={17} /></button></header>
             <dl><div><dt>Папка</dt><dd>{folders.find((folder) => folder.id === selectedNote.folderId)?.name || 'Без папки'}</dd></div><div><dt>Слов</dt><dd>{selectedNote.text.trim().split(/\s+/).filter(Boolean).length}</dd></div><div><dt>Исходящих ссылок</dt><dd>{outgoingLinks.length}</dd></div><div><dt>Обратных ссылок</dt><dd>{backlinks.length}</dd></div></dl>
-            <section><div className="property-title"><span>Теги</span><button onClick={() => void addNoteTag()}><Plus size={14} />Добавить</button></div><div className="property-tags">{selectedTags.length ? selectedTags.map((tag) => <button key={tag} onClick={() => setActiveTag(tag)}>#{tag}</button>) : <small>Тегов пока нет</small>}</div></section>
+            <section><div className="property-title"><span>Теги</span></div><form className="property-tag-form" onSubmit={(event) => { event.preventDefault(); void addNoteTag() }}><input value={tagDraft} onChange={(event) => setTagDraft(event.target.value)} placeholder="Новый тег" /><button aria-label="Добавить тег"><Plus size={15} /></button></form><div className="property-tags">{selectedTags.length ? selectedTags.map((tag) => <button key={tag} onClick={() => setActiveTag(tag)}>#{tag}</button>) : <small>Тегов пока нет</small>}</div></section>
             {outgoingLinks.length > 0 && <section><div className="property-title"><span>Связанные заметки</span></div><div className="property-links">{outgoingLinks.map((title) => <button key={title} onClick={() => { const note = notes.find((item) => noteTitle(item.text).toLocaleLowerCase('ru') === title.toLocaleLowerCase('ru')); if (note) selectNote(note.id) }}><Network size={13} />{title}</button>)}</div></section>}
           </aside>}
         </section>
         {historyOpen && <aside className="revision-panel"><header><div><small>История изменений</small><strong>{selectedNote && noteTitle(selectedNote.text)}</strong></div><button onClick={() => setHistoryOpen(false)}><X size={18} /></button></header>{revisions.length ? revisions.map((revision) => <button key={revision.id} onClick={() => void restoreRevision(revision)}><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(revision.createdAt))}</time><span>{revision.text.replace(/\s+/g, ' ').slice(0, 90)}</span></button>) : <p>Предыдущих версий пока нет</p>}</aside>}
         {commandOpen && <div className="command-overlay" onMouseDown={(event) => event.target === event.currentTarget && setCommandOpen(false)}><section className="command-palette"><label><Search size={18} /><input autoFocus placeholder="Найти заметку или команду…" value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} /></label><button onClick={() => { void createWorkspaceNote(); setCommandOpen(false) }}><FilePlus2 size={17} /><span>Создать заметку</span><kbd>⌘ N</kbd></button><button onClick={() => { setGraphOpen(true); setCommandOpen(false) }}><Network size={17} /><span>Открыть граф</span></button><button onClick={() => { void openHistory(); setCommandOpen(false) }}><History size={17} /><span>История заметки</span></button>{visibleNotes.slice(0, 8).map((note) => <button key={note.id} onClick={() => { selectNote(note.id); setCommandOpen(false) }}><NotebookPen size={17} /><span>{noteTitle(note.text)}</span></button>)}</section></div>}
+        {folderDialog && <div className="note-dialog-overlay" onMouseDown={(event) => event.target === event.currentTarget && setFolderDialog(null)}><section className="note-dialog" role="dialog" aria-modal="true" aria-label={folderDialog.mode === 'delete' ? 'Удаление папки' : 'Название папки'}>
+          <header><span className={folderDialog.mode === 'delete' ? 'danger' : ''}>{folderDialog.mode === 'create' ? <FolderPlus size={20} /> : folderDialog.mode === 'rename' ? <Pencil size={20} /> : <Trash2 size={20} />}</span><div><h3>{folderDialog.mode === 'create' ? 'Новая папка' : folderDialog.mode === 'rename' ? 'Переименовать папку' : 'Удалить папку?'}</h3><p>{folderDialog.mode === 'delete' ? `Заметки из «${folderDialog.folder?.name}» останутся в разделе «Все заметки».` : 'Название можно изменить в любой момент.'}</p></div></header>
+          {folderDialog.mode !== 'delete' && <input autoFocus value={folderNameDraft} onChange={(event) => setFolderNameDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); folderDialog.mode === 'create' ? void createFolder(folderNameDraft) : folderDialog.folder && void renameFolder(folderDialog.folder, folderNameDraft) } }} placeholder="Название папки" />}
+          <footer><button onClick={() => setFolderDialog(null)}>Отмена</button><button className={folderDialog.mode === 'delete' ? 'danger' : 'primary'} disabled={folderDialog.mode !== 'delete' && !folderNameDraft.trim()} onClick={() => folderDialog.mode === 'delete' && folderDialog.folder ? void deleteFolder(folderDialog.folder) : folderDialog.mode === 'create' ? void createFolder(folderNameDraft) : folderDialog.folder && void renameFolder(folderDialog.folder, folderNameDraft)}>{folderDialog.mode === 'delete' ? 'Удалить' : folderDialog.mode === 'create' ? 'Создать' : 'Сохранить'}</button></footer>
+        </section></div>}
       </div>}
 
       <footer className="site-footer"><span>home.kirzhq.ru</span><span>Личное пространство</span></footer>

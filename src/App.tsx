@@ -209,7 +209,10 @@ function App() {
             <h1>{greeting(now.getHours())}, Кирилл</h1>
             <p className="welcome-copy">Финансы, планы и записи — без лишних переходов.</p>
           </div>
-          <div className="clock" aria-label={`Текущее время ${time}`}><Clock3 size={24} /><span>{time}</span></div>
+          <div className="clock" aria-label={`Текущее время ${time}`}>
+            <span className="clock-icon"><Clock3 size={25} /></span>
+            <span className="clock-copy"><small>Сейчас</small><strong>{time}</strong></span>
+          </div>
         </section>
 
         <section aria-labelledby="services-title">

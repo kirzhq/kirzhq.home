@@ -11,6 +11,8 @@ import {
   Moon,
   NotebookPen,
   Plus,
+  Pencil,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -21,6 +23,7 @@ import CalendarPage from './CalendarPage'
 type Theme = 'light' | 'dark'
 type CalendarEvent = { id: string; date: string; title: string }
 type Note = { id: number; text: string; createdAt: string }
+type Passkey = { credentialId: string; label: string | null; created: string | null; lastUsed: string | null; transports: string; backupEligible: boolean; backupState: boolean }
 
 const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
@@ -176,6 +179,9 @@ function App() {
   if (window.location.pathname === '/calendar') {
     return <CalendarPage theme={theme} setTheme={setTheme} />
   }
+  if (window.location.pathname === '/security') {
+    return <SecurityPage theme={theme} setTheme={setTheme} />
+  }
 
   return (
     <div className="app-shell">
@@ -190,7 +196,7 @@ function App() {
             aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}>
             {theme === 'dark' ? <Sun size={21} /> : <Moon size={21} />}
           </button>
-          <a className="icon-button" href="/webauthn/register" aria-label="Управление passkey"><KeyRound size={21} /></a>
+          <a className="icon-button" href="/security" aria-label="Безопасность и passkey"><KeyRound size={21} /></a>
           <button className="icon-button" type="button" onClick={signOut} aria-label="Выйти"><LogOut size={20} /></button>
           <span className="avatar">К</span>
         </div>
@@ -286,6 +292,85 @@ function App() {
       <footer className="site-footer"><span>home.kirzhq.ru</span><span>Личное пространство</span></footer>
     </div>
   )
+}
+
+function SecurityPage({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+  const [username, setUsername] = useState('')
+  const [passkeys, setPasskeys] = useState<Passkey[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  async function loadSecurity() {
+    setLoading(true)
+    try {
+      const [sessionResponse, passkeysResponse] = await Promise.all([
+        fetch('/api/auth/session'), fetch('/api/security/passkeys'),
+      ])
+      if (!sessionResponse.ok || !passkeysResponse.ok) throw new Error()
+      const session = await sessionResponse.json() as { username: string }
+      setUsername(session.username)
+      setPasskeys(await passkeysResponse.json() as Passkey[])
+      setError('')
+    } catch {
+      setError('Не удалось загрузить настройки безопасности')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadSecurity() }, [])
+
+  function csrf() {
+    const value = document.cookie.split('; ').find((item) => item.startsWith('XSRF-TOKEN='))?.split('=').slice(1).join('=')
+    return value ? decodeURIComponent(value) : ''
+  }
+
+  async function renamePasskey(passkey: Passkey, index: number) {
+    const label = window.prompt('Название passkey', passkey.label || `Passkey ${index + 1}`)
+    if (label == null) return
+    const response = await fetch('/api/security/passkeys', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf() },
+      body: JSON.stringify({ credentialId: passkey.credentialId, label }),
+    })
+    if (!response.ok) return setError('Не удалось переименовать passkey')
+    await loadSecurity()
+  }
+
+  async function deletePasskey(passkey: Passkey, index: number) {
+    if (!window.confirm(`Удалить «${passkey.label || `Passkey ${index + 1}`}»? На этом устройстве вход с ним перестанет работать.`)) return
+    const response = await fetch('/api/security/passkeys', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf() },
+      body: JSON.stringify({ credentialId: passkey.credentialId }),
+    })
+    if (!response.ok) return setError('Не удалось удалить passkey')
+    await loadSecurity()
+  }
+
+  return <div className="security-shell">
+    <header className="security-topbar">
+      <a className="security-back" href="/"><ArrowLeft size={20} /> Мой дом</a>
+      <button className="icon-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
+        {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+      </button>
+    </header>
+    <main className="security-main">
+      <div className="security-heading"><span><ShieldCheck size={27} /></span><div><p className="eyebrow">Учётная запись</p><h1>Безопасность</h1><p>Управление способами входа для всех сервисов kirzhq.ru.</p></div></div>
+      {error && <p className="security-error">{error}</p>}
+      <section className="security-account-card"><div><span>Имя пользователя</span><strong>{username || '—'}</strong></div><small>Используется для резервного входа по логину и паролю</small></section>
+      <section className="security-passkeys-card">
+        <div className="security-section-title"><div><h2>Passkey</h2><p>Face ID, Touch ID и ключи безопасности</p></div><a href="/webauthn/register"><Plus size={18} /> Добавить passkey</a></div>
+        {loading ? <p className="security-empty">Загрузка…</p> : passkeys.length === 0 ? <p className="security-empty">Passkey пока не добавлены</p> : <div className="passkey-list">{passkeys.map((passkey, index) => <article key={passkey.credentialId} className="passkey-item">
+          <span className="passkey-icon"><KeyRound size={21} /></span>
+          <div><strong>{passkey.label || `Passkey ${index + 1}`}</strong><small>{passkey.lastUsed ? `Последний вход: ${formatSecurityDate(passkey.lastUsed)}` : passkey.created ? `Добавлен: ${formatSecurityDate(passkey.created)}` : 'Зарегистрированный ключ входа'}</small></div>
+          <div className="passkey-actions"><button onClick={() => void renamePasskey(passkey, index)} aria-label="Переименовать"><Pencil size={17} /></button><button className="danger" onClick={() => void deletePasskey(passkey, index)} aria-label="Удалить"><Trash2 size={17} /></button></div>
+        </article>)}</div>}
+      </section>
+    </main>
+  </div>
+}
+
+function formatSecurityDate(value: string) {
+  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
 }
 
 export default App

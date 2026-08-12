@@ -27,30 +27,36 @@ public class NoteRepository {
                     created_at timestamptz not null default now()
                 )
                 """);
+        jdbc.execute("create table if not exists home_note_folders (id bigserial primary key, name varchar(120) not null unique, created_at timestamptz not null default now())");
+        jdbc.execute("alter table home_notes add column if not exists folder_id bigint references home_note_folders(id) on delete set null");
     }
 
     public List<Note> findAll() {
         return jdbc.query("""
-                select id, text, created_at
+                select id, text, created_at, folder_id
                 from home_notes
                 order by created_at desc, id desc
                 """, NoteRepository::map);
     }
 
-    public Note create(String text) {
+    public Note create(String text, Long folderId) {
         return jdbc.queryForObject("""
-                insert into home_notes (text)
-                values (?)
-                returning id, text, created_at
-                """, NoteRepository::map, text);
+                insert into home_notes (text, folder_id)
+                values (?, ?)
+                returning id, text, created_at, folder_id
+                """, NoteRepository::map, text, folderId);
     }
 
-    public Note update(long id, String text) {
+    public Note update(long id, String text, Long folderId) {
         return jdbc.query("""
-                update home_notes set text = ? where id = ?
-                returning id, text, created_at
-                """, NoteRepository::map, text, id).stream().findFirst().orElse(null);
+                update home_notes set text = ?, folder_id = ? where id = ?
+                returning id, text, created_at, folder_id
+                """, NoteRepository::map, text, folderId, id).stream().findFirst().orElse(null);
     }
+
+    public List<Folder> folders() { return jdbc.query("select id, name from home_note_folders order by lower(name)", (result, row) -> new Folder(result.getLong("id"), result.getString("name"))); }
+    public Folder createFolder(String name) { return jdbc.queryForObject("insert into home_note_folders(name) values (?) returning id, name", (result, row) -> new Folder(result.getLong("id"), result.getString("name")), name); }
+    public boolean deleteFolder(long id) { return jdbc.update("delete from home_note_folders where id = ?", id) > 0; }
 
     public boolean delete(long id) {
         return jdbc.update("delete from home_notes where id = ?", id) > 0;
@@ -60,9 +66,11 @@ public class NoteRepository {
         return new Note(
                 result.getLong("id"),
                 result.getString("text"),
-                result.getObject("created_at", OffsetDateTime.class));
+                result.getObject("created_at", OffsetDateTime.class),
+                result.getObject("folder_id", Long.class));
     }
 
-    public record Note(long id, String text, OffsetDateTime createdAt) {
+    public record Note(long id, String text, OffsetDateTime createdAt, Long folderId) {
     }
+    public record Folder(long id, String name) {}
 }

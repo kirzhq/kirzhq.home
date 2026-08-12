@@ -4,9 +4,13 @@ import {
   CalendarDays,
   CircleDollarSign,
   Clock3,
+  Folder,
+  FolderPlus,
   KeyRound,
   LogOut,
   Mail,
+  Maximize2,
+  Minimize2,
   Moon,
   NotebookPen,
   Plus,
@@ -17,12 +21,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
+import DOMPurify from 'dompurify'
+import { marked } from 'marked'
 import { useEffect, useMemo, useState } from 'react'
 import CalendarPage from './CalendarPage'
 
 type Theme = 'light' | 'dark'
 type CalendarEvent = { id: string; summary?: string; start: { date?: string; dateTime?: string }; end: { date?: string; dateTime?: string } }
-type Note = { id: number; text: string; createdAt: string }
+type Note = { id: number; text: string; createdAt: string; folderId: number | null }
+type NoteFolder = { id: number; name: string }
 type Passkey = { credentialId: string; label: string | null; created: string | null; lastUsed: string | null; transports: string; backupEligible: boolean; backupState: boolean }
 
 function greeting(hour: number) {
@@ -47,6 +54,14 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
+function noteTitle(text: string) {
+  return text.split('\n').map((line) => line.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, '').replace(/[*_`]/g, '') || 'Без названия'
+}
+
+function markdown(text: string) {
+  return { __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }
+}
+
 function App() {
   const [now, setNow] = useState(() => new Date())
   const [theme, setTheme] = useState<Theme>(() => {
@@ -65,6 +80,10 @@ function App() {
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null)
   const [editingNote, setEditingNote] = useState(false)
   const [editingNoteText, setEditingNoteText] = useState('')
+  const [folders, setFolders] = useState<NoteFolder[]>([])
+  const [activeFolderId, setActiveFolderId] = useState<number | null | 'all'>('all')
+  const [notesFullscreen, setNotesFullscreen] = useState(false)
+  const [notePreview, setNotePreview] = useState(true)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -74,6 +93,7 @@ function App() {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
+  useEffect(() => { fetch('/api/notes/folders').then((response) => response.ok ? response.json() : []).then((items) => setFolders(items as NoteFolder[])).catch(() => {}) }, [])
 
   useEffect(() => {
     const start = new Date(now); start.setHours(0, 0, 0, 0)
@@ -110,18 +130,35 @@ function App() {
   const todayEvents = [...events].sort((left, right) =>
     new Date(left.start.dateTime ?? `${left.start.date}T00:00:00`).getTime() - new Date(right.start.dateTime ?? `${right.start.date}T00:00:00`).getTime())
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0] ?? null
+  const visibleNotes = activeFolderId === 'all' ? notes : notes.filter((note) => note.folderId === activeFolderId)
 
   function openNotes() {
     setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
     setNotesOpen(true)
   }
 
-  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false) }
-  function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true) }
+  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false); setNotePreview(true) }
+  function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true); setNotePreview(false) }
+  async function createFolder() {
+    const name = window.prompt('Название новой папки')?.trim()
+    if (!name) return
+    const response = await fetch('/api/notes/folders', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ name }) })
+    if (!response.ok) return setNotesError('Не удалось создать папку')
+    const folder = await response.json() as NoteFolder
+    setFolders((current) => [...current, folder]); setActiveFolderId(folder.id)
+  }
+  function insertMarkdown(before: string, after = '', placeholder = 'текст') {
+    const textarea = document.querySelector<HTMLTextAreaElement>('.note-edit textarea')
+    const start = textarea?.selectionStart ?? editingNoteText.length
+    const end = textarea?.selectionEnd ?? start
+    const selected = editingNoteText.slice(start, end) || placeholder
+    setEditingNoteText(editingNoteText.slice(0, start) + before + selected + after + editingNoteText.slice(end))
+    requestAnimationFrame(() => { textarea?.focus(); textarea?.setSelectionRange(start + before.length, start + before.length + selected.length) })
+  }
   async function saveEditedNote() {
     if (!selectedNote || !editingNoteText.trim()) return
     try {
-      const response = await fetch(`/api/notes/${selectedNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text: editingNoteText }) })
+      const response = await fetch(`/api/notes/${selectedNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text: editingNoteText, folderId: selectedNote.folderId }) })
       if (!response.ok) throw new Error()
       const updated = await response.json() as Note
       setNotes((current) => current.map((note) => note.id === updated.id ? updated : note))
@@ -155,7 +192,7 @@ function App() {
       const response = await fetch('/api/notes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, folderId: typeof activeFolderId === 'number' ? activeFolderId : null }),
       })
       if (!response.ok) throw new Error('Не удалось сохранить заметку')
       const created = await response.json() as Note
@@ -273,15 +310,16 @@ function App() {
         </section>
       </main>
 
-      {notesOpen && <div className="notes-modal" onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
+      {notesOpen && <div className={`notes-modal ${notesFullscreen ? 'fullscreen' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
         <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
           <aside>
-            <header><div><small>Личное</small><h2>Заметки</h2></div><span>{notes.length}</span></header>
-            <div className="notes-list">{notes.length ? notes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{note.text.split('\n')[0] || 'Без названия'}</strong><p>{note.text.replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">Заметок пока нет</p>}</div>
+            <header><div><small>Личное</small><h2>Заметки</h2></div><button type="button" onClick={() => void createFolder()} aria-label="Создать папку"><FolderPlus size={19} /></button></header>
+            <nav className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <button className={activeFolderId === folder.id ? 'active' : ''} key={folder.id} onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button>)}</nav>
+            <div className="notes-list">{visibleNotes.length ? visibleNotes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{noteTitle(note.text)}</strong><p>{note.text.replace(/[#*_`>|\[\]-]/g, '').replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">В этой папке пока пусто</p>}</div>
           </aside>
           <article className="note-reader">
-            <header><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time><div>{selectedNote && !editingNote && <button type="button" onClick={() => startEditingNote(selectedNote)} aria-label="Редактировать заметку"><Pencil size={18} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)} aria-label="Удалить заметку"><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesOpen(false)} aria-label="Закрыть"><X size={21} /></button></div></header>
-            {selectedNote ? editingNote ? <div className="note-edit"><textarea value={editingNoteText} onChange={(event) => setEditingNoteText(event.target.value)} autoFocus /><footer><button type="button" onClick={() => setEditingNote(false)}>Отмена</button><button type="button" className="save" onClick={() => void saveEditedNote()}>Сохранить</button></footer></div> : <div className="note-content">{selectedNote.text}</div> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
+            <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <button type="button" onClick={() => editingNote ? setNotePreview((current) => !current) : startEditingNote(selectedNote)}>{editingNote ? (notePreview ? 'MD' : 'Aa') : <Pencil size={18} />}</button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>
+            {selectedNote ? editingNote ? <div className="note-edit"><div className="markdown-toolbar"><button onClick={() => insertMarkdown('# ', '', 'Заголовок')}>H1</button><button onClick={() => insertMarkdown('**', '**')}>B</button><button onClick={() => insertMarkdown('_', '_')}>I</button><button onClick={() => insertMarkdown('- ', '', 'Пункт')}>• Список</button><button onClick={() => insertMarkdown('- [ ] ', '', 'Задача')}>☑ Задача</button><button onClick={() => insertMarkdown('> ', '', 'Цитата')}>❝</button><button onClick={() => insertMarkdown('`', '`', 'код')}>{'</>'}</button><button onClick={() => insertMarkdown('[', '](https://)', 'ссылка')}>Ссылка</button><button onClick={() => insertMarkdown('\n| Столбец 1 | Столбец 2 |\n| --- | --- |\n| Значение | Значение |\n', '', '')}>Таблица</button><button onClick={() => insertMarkdown('\n---\n', '', '')}>Линия</button><button onClick={() => insertMarkdown('\n> 💡 **Важно**\n> ', '', 'Текст блока')}>Блок</button></div>{notePreview ? <div className="markdown-preview" dangerouslySetInnerHTML={markdown(editingNoteText)} /> : <textarea value={editingNoteText} onChange={(event) => setEditingNoteText(event.target.value)} autoFocus />}<footer><button type="button" onClick={() => setEditingNote(false)}>Отмена</button><button type="button" className="save" onClick={() => void saveEditedNote()}>Сохранить</button></footer></div> : <div className="note-content markdown-preview" dangerouslySetInnerHTML={markdown(selectedNote.text)} /> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
           </article>
         </section>
       </div>}

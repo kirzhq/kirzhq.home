@@ -32,12 +32,12 @@ public class NoteController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     NoteRepository.Note create(@RequestBody CreateNote request) {
-        return notes.create(validate(request.text()));
+        return notes.create(validate(request.text()), request.folderId());
     }
 
     @PutMapping("/{id}")
     NoteRepository.Note update(@PathVariable long id, @RequestBody CreateNote request) {
-        NoteRepository.Note updated = notes.update(id, validate(request.text()));
+        NoteRepository.Note updated = notes.update(id, validate(request.text()), request.folderId());
         if (updated == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Заметка не найдена");
         return updated;
     }
@@ -61,6 +61,23 @@ public class NoteController {
         return Map.of("deleted", true);
     }
 
-    record CreateNote(String text) {
+    @GetMapping("/folders")
+    List<NoteRepository.Folder> folders() { return notes.folders(); }
+
+    @PostMapping("/folders")
+    @ResponseStatus(HttpStatus.CREATED)
+    NoteRepository.Folder createFolder(@RequestBody FolderRequest request) {
+        String name = request.name() == null ? "" : request.name().trim();
+        if (name.isEmpty() || name.length() > 120) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректное название папки");
+        return notes.createFolder(name);
     }
+
+    @DeleteMapping("/folders/{id}")
+    Map<String, Boolean> deleteFolder(@PathVariable long id) {
+        if (!notes.deleteFolder(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Папка не найдена");
+        return Map.of("deleted", true);
+    }
+
+    record CreateNote(String text, Long folderId) {}
+    record FolderRequest(String name) {}
 }

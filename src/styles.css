@@ -371,10 +371,13 @@ select,
 .note-folder-select {
   -webkit-appearance: none;
   appearance: none;
-  padding-right: 42px;
+  min-height: 44px;
+  padding: 10px 42px 10px 13px;
+  border-radius: 11px;
   background-repeat: no-repeat;
-  background-position: right 14px center;
+  background-position: right 13px center;
   background-size: 16px 16px;
+  line-height: 1.2;
 }
 
 /* Final notes workspace overrides live after the responsive base rules. */
@@ -383,7 +386,7 @@ select,
 .notes-sidebar, .notes-index, .note-reader, .notes-list, .note-content, .live-note-editor > div:nth-child(2), .revision-panel, .note-properties, .command-palette { overscroll-behavior: contain; }
 .notes-browser { grid-template-columns: var(--notes-sidebar, 210px) var(--notes-index, 300px) minmax(420px, 1fr); }
 .notes-index .mobile-close { display: none; }
-.note-folder-select { width: auto; min-width: 142px; max-width: 210px; height: 36px; padding: 0 42px 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background-color: var(--surface-soft); font-size: 12px; font-weight: 650; cursor: pointer; }
+.note-folder-select { width: auto; min-width: 142px; max-width: 210px; height: 44px; padding: 10px 42px 10px 13px; border: 1px solid var(--border); border-radius: 11px; color: var(--text); background-color: var(--surface-soft); font-size: 12px; font-weight: 700; cursor: pointer; }
 .live-note-editor .markdown-toolbar { display: flex; width: min(800px, calc(100% - 56px)); min-height: 46px; margin: 12px auto 0; padding: 6px; overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-soft); }
 .live-note-editor .markdown-toolbar button { flex: none; height: 32px; padding: 0 10px; }
 .live-note-editor .tiptap { padding-top: 40px; }

@@ -61,6 +61,9 @@ public class NoteController {
         return Map.of("deleted", true);
     }
 
+    @GetMapping("/{id}/revisions")
+    List<NoteRepository.Revision> revisions(@PathVariable long id) { return notes.revisions(id); }
+
     @GetMapping("/folders")
     List<NoteRepository.Folder> folders() { return notes.folders(); }
 

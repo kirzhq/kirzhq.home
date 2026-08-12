@@ -29,6 +29,8 @@ public class NoteRepository {
                 """);
         jdbc.execute("create table if not exists home_note_folders (id bigserial primary key, name varchar(120) not null unique, created_at timestamptz not null default now())");
         jdbc.execute("alter table home_notes add column if not exists folder_id bigint references home_note_folders(id) on delete set null");
+        jdbc.execute("create table if not exists home_note_revisions (id bigserial primary key, note_id bigint not null references home_notes(id) on delete cascade, text varchar(10000) not null, created_at timestamptz not null default now())");
+        jdbc.execute("create index if not exists idx_home_note_revisions_note on home_note_revisions(note_id, created_at desc)");
     }
 
     public List<Note> findAll() {
@@ -48,6 +50,7 @@ public class NoteRepository {
     }
 
     public Note update(long id, String text, Long folderId) {
+        jdbc.update("insert into home_note_revisions(note_id, text) select id, text from home_notes n where id = ? and text <> ? and not exists (select 1 from home_note_revisions r where r.note_id = n.id and r.created_at > now() - interval '5 minutes')", id, text);
         return jdbc.query("""
                 update home_notes set text = ?, folder_id = ? where id = ?
                 returning id, text, created_at, folder_id
@@ -63,6 +66,8 @@ public class NoteRepository {
         return jdbc.update("delete from home_notes where id = ?", id) > 0;
     }
 
+    public List<Revision> revisions(long noteId) { return jdbc.query("select id, note_id, text, created_at from home_note_revisions where note_id = ? order by created_at desc limit 50", (result, row) -> new Revision(result.getLong("id"), result.getLong("note_id"), result.getString("text"), result.getObject("created_at", OffsetDateTime.class)), noteId); }
+
     private static Note map(ResultSet result, int row) throws SQLException {
         return new Note(
                 result.getLong("id"),
@@ -74,4 +79,5 @@ public class NoteRepository {
     public record Note(long id, String text, OffsetDateTime createdAt, Long folderId) {
     }
     public record Folder(long id, String name) {}
+    public record Revision(long id, long noteId, String text, OffsetDateTime createdAt) {}
 }

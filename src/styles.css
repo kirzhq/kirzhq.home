@@ -75,12 +75,12 @@ h1 { margin-bottom: 14px; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; 
 h2 { margin-bottom: 0; font-size: 28px; letter-spacing: -.03em; }
 h3 { margin-bottom: 7px; font-size: 22px; letter-spacing: -.025em; }
 .welcome-copy { margin: 0; color: var(--muted); font-size: 17px; }
-.clock { position: relative; display: grid; justify-items: end; width: min(43vw, 470px); padding: 8px 0 3px 36px; }
+.clock { position: relative; display: grid; justify-items: end; width: min(47vw, 540px); padding: 8px 14px 3px 36px; }
 .clock::before { content: ''; position: absolute; top: 50%; right: 13%; width: 190px; height: 190px; border-radius: 50%; background: rgba(122,104,245,.2); filter: blur(72px); transform: translateY(-50%); pointer-events: none; }
 .clock-top { position: relative; display: flex; align-items: center; gap: 8px; margin-right: 7px; color: var(--muted); }
 .clock-top small { font-size: 11px; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
 .clock-icon { display: grid; place-items: center; color: var(--primary); }
-.clock > strong { position: relative; margin: 4px 0 10px; color: var(--text); font-size: clamp(76px, 7.5vw, 116px); font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.09em; line-height: .82; background: linear-gradient(112deg, var(--text) 24%, #9f90ff 66%, #6f5af1); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.clock > strong { position: relative; margin: 4px 0 10px; padding: 3px 5px 7px 0; color: var(--text); font-size: clamp(76px, 7.5vw, 116px); font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -.075em; line-height: .88; background: linear-gradient(112deg, var(--text) 24%, #9f90ff 66%, #6f5af1); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .clock-scale { position: relative; display: grid; width: 76%; grid-template-columns: 2.5fr repeat(7, 1fr); align-items: center; gap: 6px; height: 5px; }
 .clock-scale i { height: 2px; border-radius: 99px; background: var(--border); }.clock-scale i:first-child { height: 4px; background: var(--primary); box-shadow: 0 0 18px rgba(122,104,245,.6); }
 :root[data-theme='light'] .clock::before { background: rgba(122,104,245,.15); }
@@ -242,7 +242,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .status-pill, .topbar-actions .icon-button:nth-of-type(2) { display: none; }
   main { padding: 44px 0; }
   .welcome { align-items: flex-start; flex-direction: column; gap: 24px; margin-bottom: 45px; }
-  .clock { width: 100%; justify-items: start; padding: 8px 0 0; }
+  .clock { width: 100%; justify-items: start; padding: 8px 8px 0 0; }
   .clock::before { left: 12%; right: auto; width: 150px; height: 150px; }
   .clock-top { margin: 0 0 7px 3px; }
   .clock > strong { font-size: clamp(68px, 23vw, 94px); }

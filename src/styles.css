@@ -85,16 +85,14 @@ h3 { margin-bottom: 7px; font-size: 22px; letter-spacing: -.025em; }
 .clock-scale i { height: 2px; border-radius: 99px; background: var(--border); }.clock-scale i:first-child { height: 4px; background: var(--primary); box-shadow: 0 0 18px rgba(122,104,245,.6); }
 :root[data-theme='light'] .clock::before { background: rgba(122,104,245,.15); }
 .section-heading { margin-bottom: 20px; }
-.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 176px 430px; gap: 16px; }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 176px 238px 176px; grid-template-areas: 'finance calendar' 'notes calendar' 'notes mail'; gap: 16px; }
 .home-grid > * { height: 100%; min-height: 0; }
 .home-grid .service-card { min-height: 0; }
 .home-grid .notes-card, .home-grid .calendar-card { overflow: hidden; }
-.home-grid .calendar-card { padding: 20px 22px; }
-.home-grid .calendar-card .widget-heading { margin-bottom: 8px; }
-.home-grid .calendar-card .widget-icon { width: 42px; height: 42px; }
-.home-grid .calendar-card .today-date { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.home-grid .calendar-card .today-events { max-height: 92px; }
-.home-grid .calendar-card .today-event { min-height: 52px; padding: 7px 12px; }
+.home-grid > .service-card:first-child { grid-area: finance; }
+.home-grid .calendar-card { grid-area: calendar; }
+.home-grid .notes-card { grid-area: notes; }
+.home-grid .mail-card { grid-area: mail; }
 .service-grid.compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .service-card { min-height: 176px; padding: 22px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; border: 1px solid var(--border); border-radius: 23px; background: var(--surface); box-shadow: var(--shadow); transition: 220ms ease; }
 .service-card.available:hover { transform: translateY(-3px); border-color: rgba(122, 104, 245, .45); background: var(--surface-hover); }
@@ -244,7 +242,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 .event-time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .event-close { position: absolute; top: 15px; right: 15px; display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 10px; background: var(--surface-soft); color: var(--muted); cursor: pointer; }
 @media (max-width: 980px) {
-  .home-grid { grid-template-columns: 1fr; grid-template-rows: 176px 176px 430px 430px; }
+  .home-grid { grid-template-columns: 1fr; grid-template-rows: 176px 430px 430px 176px; grid-template-areas: 'finance' 'calendar' 'notes' 'mail'; }
   .workspace-grid { grid-template-columns: 1fr; }
   .service-card { grid-template-columns: auto 1fr; }
   .service-card .card-action { grid-column: 2; }
@@ -265,7 +263,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .clock-scale { width: 72%; }
   h1 { font-size: 39px; }
   .service-grid.compact { grid-template-columns: 1fr; }
-  .home-grid { grid-template-rows: 165px 176px 370px 370px; }
+  .home-grid { grid-template-rows: 165px 370px 370px 165px; }
   .home-grid .service-card { grid-template-columns: auto 1fr; align-content: center; }
   .today-date strong { font-size: 46px; }
   .today-events { max-height: 230px; }

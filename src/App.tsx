@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CircleDollarSign,
   Clock3,
+  Download,
   Folder,
   FolderPlus,
   FilePlus2,
@@ -22,6 +23,7 @@ import {
   Pencil,
   ShieldCheck,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -102,6 +104,7 @@ function App() {
   const [revisions, setRevisions] = useState<NoteRevision[]>([])
   const [commandOpen, setCommandOpen] = useState(false)
   const [activeTag, setActiveTag] = useState<string | null>(null)
+  const [propertiesOpen, setPropertiesOpen] = useState(false)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -151,6 +154,8 @@ function App() {
   const tags = [...new Set(notes.flatMap((note) => [...note.text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1])))].sort((a, b) => a.localeCompare(b, 'ru'))
   const visibleNotes = (activeFolderId === 'all' ? notes : notes.filter((note) => note.folderId === activeFolderId)).filter((note) => note.text.toLocaleLowerCase('ru').includes(notesSearch.toLocaleLowerCase('ru')) && (!activeTag || new RegExp(`(?:^|\\s)#${activeTag}(?:\\s|$)`, 'u').test(note.text)))
   const backlinks = selectedNote ? notes.filter((note) => [...note.text.matchAll(/\[\[([^\]|#]+)/g)].some((match) => match[1].trim().toLocaleLowerCase('ru') === noteTitle(selectedNote.text).toLocaleLowerCase('ru'))) : []
+  const selectedTags = selectedNote ? [...selectedNote.text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]) : []
+  const outgoingLinks = selectedNote ? [...selectedNote.text.matchAll(/\[\[([^\]|#]+)/g)].map((match) => match[1].trim()) : []
 
   function openNotes() {
     setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
@@ -213,6 +218,21 @@ function App() {
   }
   async function restoreRevision(revision: NoteRevision) {
     setEditingNoteText(revision.text); await saveEditedNote(revision.text); setHistoryOpen(false)
+  }
+  function exportSelectedNote() {
+    if (!selectedNote) return
+    const blob = new Blob([selectedNote.text], { type: 'text/markdown;charset=utf-8' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `${noteTitle(selectedNote.text).replace(/[\\/:*?"<>|]/g, '-').trim() || 'Заметка'}.md`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
+  async function addNoteTag() {
+    if (!selectedNote) return
+    const raw = window.prompt('Название тега')?.trim().replace(/^#/, '').replace(/\s+/g, '-')
+    if (!raw || selectedTags.includes(raw)) return
+    await saveEditedNote(`${selectedNote.text.trimEnd()}\n\n#${raw}`)
   }
   function closeTab(id: number) {
     setNoteTabs((current) => current.filter((item) => item !== id))
@@ -377,7 +397,7 @@ function App() {
         <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
           <nav className="notes-sidebar">
             <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
-            <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button><button onClick={() => setCommandOpen(true)} title="Команды"><Search size={18} /></button><button onClick={() => void openHistory()} title="История"><History size={18} /></button></div>
+            <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button><button onClick={() => setCommandOpen(true)} title="Команды"><Search size={18} /></button><button onClick={() => void openHistory()} title="История"><History size={18} /></button><button className={propertiesOpen ? 'active' : ''} onClick={() => setPropertiesOpen((current) => !current)} title="Свойства"><SlidersHorizontal size={18} /></button></div>
             <small>Пространство</small>
             <div className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <div className={`folder-row ${activeFolderId === folder.id ? 'active' : ''}`} key={folder.id}><button onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button><button className="folder-menu" onClick={() => setFolderMenuId((current) => current === folder.id ? null : folder.id)} aria-label="Настройки папки"><MoreHorizontal size={16} /></button>{folderMenuId === folder.id && <div className="folder-popover"><button onClick={() => { setFolderMenuId(null); void manageFolder(folder) }}><Pencil size={14} />Переименовать или удалить</button></div>}</div>)}</div>
             {tags.length > 0 && <><small className="tags-label">Теги</small><div className="tag-list">{tags.map((tag) => <button className={activeTag === tag ? 'active' : ''} key={tag} onClick={() => setActiveTag((current) => current === tag ? null : tag)}><Hash size={13} />{tag}</button>)}</div></>}
@@ -390,9 +410,15 @@ function App() {
           </aside>
           <article className="note-reader">
             <div className="note-tabs">{noteTabs.map((id) => { const note = notes.find((item) => item.id === id); return note && <button className={selectedNoteId === id ? 'active' : ''} key={id} onClick={() => selectNote(id)}><span>{noteTitle(note.text)}</span><i onClick={(event) => { event.stopPropagation(); closeTab(id) }}><X size={13} /></i></button> })}<button className="tab-add" onClick={() => void createWorkspaceNote()}><Plus size={16} /></button></div>
-            <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>
+            <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" onClick={exportSelectedNote} title="Скачать Markdown"><Download size={19} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>
             {graphOpen ? <><div className="graph-switch"><button className={!localGraph ? "active" : ""} onClick={() => setLocalGraph(false)}>Общий граф</button><button className={localGraph ? "active" : ""} onClick={() => setLocalGraph(true)}>Локальный</button></div><Suspense fallback={<div className="note-placeholder">Строю граф…</div>}><NoteGraph notes={notes} activeId={selectedNoteId} onOpen={selectNote} local={localGraph} /></Suspense></> : selectedNote ? editingNote ? <Suspense fallback={<div className="note-placeholder">Открываю редактор…</div>}><NoteEditor key={selectedNote.id} value={editingNoteText} onChange={setEditingNoteText} onCancel={() => setEditingNote(false)} onSave={(value) => void saveEditedNote(value)} onAutosave={(value) => void saveEditedNote(value, true)} /></Suspense> : <><div className="note-content markdown-preview editable-document" onClick={(event) => { const link = (event.target as HTMLElement).closest('a'); if (link?.getAttribute('href')?.startsWith('note://')) { event.preventDefault(); const target = decodeURIComponent(link.getAttribute('href')!.slice(7)); const note = notes.find((item) => noteTitle(item.text).toLocaleLowerCase('ru') === target.toLocaleLowerCase('ru')); if (note) selectNote(note.id); return } startEditingNote(selectedNote) }} dangerouslySetInnerHTML={markdown(selectedNote.text)} />{backlinks.length > 0 && <aside className="backlinks"><strong>Обратные ссылки</strong>{backlinks.map((note) => <button key={note.id} onClick={() => selectNote(note.id)}><Network size={14} />{noteTitle(note.text)}</button>)}</aside>}</> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
           </article>
+          {propertiesOpen && selectedNote && <aside className="note-properties">
+            <header><div><small>Свойства</small><strong>{noteTitle(selectedNote.text)}</strong></div><button onClick={() => setPropertiesOpen(false)}><X size={17} /></button></header>
+            <dl><div><dt>Папка</dt><dd>{folders.find((folder) => folder.id === selectedNote.folderId)?.name || 'Без папки'}</dd></div><div><dt>Слов</dt><dd>{selectedNote.text.trim().split(/\s+/).filter(Boolean).length}</dd></div><div><dt>Исходящих ссылок</dt><dd>{outgoingLinks.length}</dd></div><div><dt>Обратных ссылок</dt><dd>{backlinks.length}</dd></div></dl>
+            <section><div className="property-title"><span>Теги</span><button onClick={() => void addNoteTag()}><Plus size={14} />Добавить</button></div><div className="property-tags">{selectedTags.length ? selectedTags.map((tag) => <button key={tag} onClick={() => setActiveTag(tag)}>#{tag}</button>) : <small>Тегов пока нет</small>}</div></section>
+            {outgoingLinks.length > 0 && <section><div className="property-title"><span>Связанные заметки</span></div><div className="property-links">{outgoingLinks.map((title) => <button key={title} onClick={() => { const note = notes.find((item) => noteTitle(item.text).toLocaleLowerCase('ru') === title.toLocaleLowerCase('ru')); if (note) selectNote(note.id) }}><Network size={13} />{title}</button>)}</div></section>}
+          </aside>}
         </section>
         {historyOpen && <aside className="revision-panel"><header><div><small>История изменений</small><strong>{selectedNote && noteTitle(selectedNote.text)}</strong></div><button onClick={() => setHistoryOpen(false)}><X size={18} /></button></header>{revisions.length ? revisions.map((revision) => <button key={revision.id} onClick={() => void restoreRevision(revision)}><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(revision.createdAt))}</time><span>{revision.text.replace(/\s+/g, ' ').slice(0, 90)}</span></button>) : <p>Предыдущих версий пока нет</p>}</aside>}
         {commandOpen && <div className="command-overlay" onMouseDown={(event) => event.target === event.currentTarget && setCommandOpen(false)}><section className="command-palette"><label><Search size={18} /><input autoFocus placeholder="Найти заметку или команду…" value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} /></label><button onClick={() => { void createWorkspaceNote(); setCommandOpen(false) }}><FilePlus2 size={17} /><span>Создать заметку</span><kbd>⌘ N</kbd></button><button onClick={() => { setGraphOpen(true); setCommandOpen(false) }}><Network size={17} /><span>Открыть граф</span></button><button onClick={() => { void openHistory(); setCommandOpen(false) }}><History size={17} /><span>История заметки</span></button>{visibleNotes.slice(0, 8).map((note) => <button key={note.id} onClick={() => { selectNote(note.id); setCommandOpen(false) }}><NotebookPen size={17} /><span>{noteTitle(note.text)}</span></button>)}</section></div>}

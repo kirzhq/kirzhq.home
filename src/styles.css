@@ -16,6 +16,21 @@
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
 }
 
+.note-properties { position: absolute; z-index: 18; top: 5.2rem; right: 1rem; width: min(22rem, calc(100% - 2rem)); max-height: calc(100% - 6.2rem); overflow: auto; padding: 1.15rem; border: 1px solid var(--line); border-radius: 1rem; background: color-mix(in srgb, var(--panel) 94%, transparent); box-shadow: 0 22px 60px rgba(0,0,0,.28); backdrop-filter: blur(18px); }
+.note-properties > header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; }
+.note-properties > header div { display: grid; gap: .2rem; min-width: 0; }
+.note-properties > header small, .note-properties dt { color: var(--muted); }
+.note-properties > header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-properties button { border: 0; color: inherit; background: none; cursor: pointer; }
+.note-properties dl { display: grid; gap: .15rem; margin: 0 0 1rem; }
+.note-properties dl div { display: grid; grid-template-columns: 1fr auto; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.note-properties dd { margin: 0; font-weight: 700; }
+.note-properties section { margin-top: 1rem; }
+.property-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: .65rem; font-weight: 700; }
+.property-title button { display: inline-flex; align-items: center; gap: .3rem; color: var(--accent); font-weight: 700; }
+.property-tags, .property-links { display: flex; flex-wrap: wrap; gap: .45rem; }
+.property-tags button, .property-links button { display: inline-flex; align-items: center; gap: .3rem; padding: .45rem .65rem; border-radius: .65rem; background: var(--soft); color: var(--text); }
+
 :root[data-theme='light'] {
   color: #24202e;
   background: #f4f2f7;

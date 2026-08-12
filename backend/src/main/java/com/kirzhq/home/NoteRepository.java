@@ -56,6 +56,7 @@ public class NoteRepository {
 
     public List<Folder> folders() { return jdbc.query("select id, name from home_note_folders order by lower(name)", (result, row) -> new Folder(result.getLong("id"), result.getString("name"))); }
     public Folder createFolder(String name) { return jdbc.queryForObject("insert into home_note_folders(name) values (?) returning id, name", (result, row) -> new Folder(result.getLong("id"), result.getString("name")), name); }
+    public Folder renameFolder(long id, String name) { return jdbc.query("update home_note_folders set name = ? where id = ? returning id, name", (result, row) -> new Folder(result.getLong("id"), result.getString("name")), name, id).stream().findFirst().orElse(null); }
     public boolean deleteFolder(long id) { return jdbc.update("delete from home_note_folders where id = ?", id) > 0; }
 
     public boolean delete(long id) {

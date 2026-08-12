@@ -78,6 +78,20 @@ public class NoteController {
         return Map.of("deleted", true);
     }
 
+    @PutMapping("/folders/{id}")
+    NoteRepository.Folder renameFolder(@PathVariable long id, @RequestBody FolderRequest request) {
+        String name = folderName(request.name());
+        NoteRepository.Folder folder = notes.renameFolder(id, name);
+        if (folder == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Папка не найдена");
+        return folder;
+    }
+
+    private String folderName(String source) {
+        String name = source == null ? "" : source.trim();
+        if (name.isEmpty() || name.length() > 120) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректное название папки");
+        return name;
+    }
+
     record CreateNote(String text, Long folderId) {}
     record FolderRequest(String name) {}
 }

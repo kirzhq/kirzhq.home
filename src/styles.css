@@ -68,12 +68,6 @@ h3 { margin-bottom: 7px; font-size: 22px; letter-spacing: -.025em; }
 .card-copy p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .card-action { gap: 7px; color: var(--muted); font-size: 13px; font-weight: 700; }
 .available .card-action { color: var(--primary); }
-.account-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; margin-top: 16px; padding: 20px 22px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
-.account-icon { display: grid; width: 49px; height: 49px; place-items: center; border-radius: 15px; color: #42cf9a; background: rgba(48, 194, 140, .14); }
-.account-copy h2 { font-size: 20px; }
-.account-copy p:last-child { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.account-action { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: 12px; color: white; background: var(--primary); font-size: 13px; font-weight: 800; transition: 180ms ease; }
-.account-action:hover { transform: translateY(-1px); filter: brightness(1.06); }
 .workspace-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 42px; align-items: stretch; }
 .workspace-card { min-width: 0; padding: 26px; border: 1px solid var(--border); border-radius: 25px; background: var(--surface); box-shadow: var(--shadow); }
 .widget-heading { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
@@ -223,8 +217,6 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   h1 { font-size: 39px; }
   .service-grid.compact { grid-template-columns: 1fr; }
   .service-card { min-height: 165px; grid-template-columns: auto 1fr; }
-  .account-card { grid-template-columns: auto 1fr; padding: 18px; }
-  .account-action { grid-column: 1 / -1; }
   .workspace-grid { margin-top: 30px; }
   .workspace-card { padding: 20px 16px; }
   .widget-heading { align-items: flex-start; flex-direction: column; }

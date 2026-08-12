@@ -210,8 +210,9 @@ function App() {
             <p className="welcome-copy">Финансы, планы и записи — без лишних переходов.</p>
           </div>
           <div className="clock" aria-label={`Текущее время ${time}`}>
-            <span className="clock-icon"><Clock3 size={25} /></span>
-            <span className="clock-copy"><small>Сейчас</small><strong>{time}</strong></span>
+            <span className="clock-top"><span className="clock-icon"><Clock3 size={24} /></span><small>Местное время</small></span>
+            <strong>{time}</strong>
+            <span className="clock-scale" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
           </div>
         </section>
 

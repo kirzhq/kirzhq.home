@@ -63,6 +63,8 @@ function App() {
   const [notesError, setNotesError] = useState('')
   const [notesOpen, setNotesOpen] = useState(false)
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null)
+  const [editingNote, setEditingNote] = useState(false)
+  const [editingNoteText, setEditingNoteText] = useState('')
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -112,6 +114,19 @@ function App() {
   function openNotes() {
     setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
     setNotesOpen(true)
+  }
+
+  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false) }
+  function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true) }
+  async function saveEditedNote() {
+    if (!selectedNote || !editingNoteText.trim()) return
+    try {
+      const response = await fetch(`/api/notes/${selectedNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text: editingNoteText }) })
+      if (!response.ok) throw new Error()
+      const updated = await response.json() as Note
+      setNotes((current) => current.map((note) => note.id === updated.id ? updated : note))
+      setEditingNote(false); setNotesError('')
+    } catch { setNotesError('Не удалось сохранить изменения') }
   }
 
   async function signOut() {
@@ -262,11 +277,11 @@ function App() {
         <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
           <aside>
             <header><div><small>Личное</small><h2>Заметки</h2></div><span>{notes.length}</span></header>
-            <div className="notes-list">{notes.length ? notes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => setSelectedNoteId(note.id)}><strong>{note.text.split('\n')[0] || 'Без названия'}</strong><p>{note.text.replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">Заметок пока нет</p>}</div>
+            <div className="notes-list">{notes.length ? notes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{note.text.split('\n')[0] || 'Без названия'}</strong><p>{note.text.replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">Заметок пока нет</p>}</div>
           </aside>
           <article className="note-reader">
-            <header><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time><div>{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)} aria-label="Удалить заметку"><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesOpen(false)} aria-label="Закрыть"><X size={21} /></button></div></header>
-            {selectedNote ? <div className="note-content">{selectedNote.text}</div> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
+            <header><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time><div>{selectedNote && !editingNote && <button type="button" onClick={() => startEditingNote(selectedNote)} aria-label="Редактировать заметку"><Pencil size={18} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)} aria-label="Удалить заметку"><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesOpen(false)} aria-label="Закрыть"><X size={21} /></button></div></header>
+            {selectedNote ? editingNote ? <div className="note-edit"><textarea value={editingNoteText} onChange={(event) => setEditingNoteText(event.target.value)} autoFocus /><footer><button type="button" onClick={() => setEditingNote(false)}>Отмена</button><button type="button" className="save" onClick={() => void saveEditedNote()}>Сохранить</button></footer></div> : <div className="note-content">{selectedNote.text}</div> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
           </article>
         </section>
       </div>}

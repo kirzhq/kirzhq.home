@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -31,14 +32,25 @@ public class NoteController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     NoteRepository.Note create(@RequestBody CreateNote request) {
-        String text = request.text() == null ? "" : request.text().trim();
+        return notes.create(validate(request.text()));
+    }
+
+    @PutMapping("/{id}")
+    NoteRepository.Note update(@PathVariable long id, @RequestBody CreateNote request) {
+        NoteRepository.Note updated = notes.update(id, validate(request.text()));
+        if (updated == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Заметка не найдена");
+        return updated;
+    }
+
+    private String validate(String source) {
+        String text = source == null ? "" : source.trim();
         if (text.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Текст заметки не может быть пустым");
         }
         if (text.length() > 10_000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Заметка слишком длинная");
         }
-        return notes.create(text);
+        return text;
     }
 
     @DeleteMapping("/{id}")

@@ -45,6 +45,13 @@ public class NoteRepository {
                 """, NoteRepository::map, text);
     }
 
+    public Note update(long id, String text) {
+        return jdbc.query("""
+                update home_notes set text = ? where id = ?
+                returning id, text, created_at
+                """, NoteRepository::map, text, id).stream().findFirst().orElse(null);
+    }
+
     public boolean delete(long id) {
         return jdbc.update("delete from home_notes where id = ?", id) > 0;
     }

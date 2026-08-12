@@ -312,9 +312,14 @@ function App() {
 
       {notesOpen && <div className={`notes-modal ${notesFullscreen ? 'fullscreen' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
         <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
-          <aside>
-            <header><div><small>Личное</small><h2>Заметки</h2></div><button type="button" onClick={() => void createFolder()} aria-label="Создать папку"><FolderPlus size={19} /></button></header>
-            <nav className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <button className={activeFolderId === folder.id ? 'active' : ''} key={folder.id} onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button>)}</nav>
+          <nav className="notes-sidebar">
+            <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
+            <small>Пространство</small>
+            <div className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <button className={activeFolderId === folder.id ? 'active' : ''} key={folder.id} onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button>)}</div>
+            <button className="new-folder" type="button" onClick={() => void createFolder()}><FolderPlus size={16} />Новая папка</button>
+          </nav>
+          <aside className="notes-index">
+            <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div><button type="button" onClick={() => setNotesOpen(false)} className="mobile-close"><X size={19} /></button></header>
             <div className="notes-list">{visibleNotes.length ? visibleNotes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{noteTitle(note.text)}</strong><p>{note.text.replace(/[#*_`>|\[\]-]/g, '').replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">В этой папке пока пусто</p>}</div>
           </aside>
           <article className="note-reader">

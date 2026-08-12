@@ -6,17 +6,20 @@ import {
   Clock3,
   Folder,
   FolderPlus,
+  FilePlus2,
   KeyRound,
   LogOut,
   Mail,
   Maximize2,
   Minimize2,
   MoreHorizontal,
+  Network,
   Moon,
   NotebookPen,
   Plus,
   Pencil,
   ShieldCheck,
+  Search,
   Sparkles,
   Sun,
   Trash2,
@@ -27,6 +30,7 @@ import { marked } from 'marked'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import CalendarPage from './CalendarPage'
 const NoteEditor = lazy(() => import('./NoteEditor'))
+const NoteGraph = lazy(() => import('./NoteGraph'))
 
 type Theme = 'light' | 'dark'
 type CalendarEvent = { id: string; summary?: string; start: { date?: string; dateTime?: string }; end: { date?: string; dateTime?: string } }
@@ -61,7 +65,8 @@ function noteTitle(text: string) {
 }
 
 function markdown(text: string) {
-  return { __html: DOMPurify.sanitize(marked.parse(text, { async: false }) as string) }
+  const linked = text.replace(/\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => `[${label || target}](note://${encodeURIComponent(target.trim())})`)
+  return { __html: DOMPurify.sanitize(marked.parse(linked, { async: false }) as string) }
 }
 
 function App() {
@@ -86,6 +91,9 @@ function App() {
   const [activeFolderId, setActiveFolderId] = useState<number | null | 'all'>('all')
   const [notesFullscreen, setNotesFullscreen] = useState(false)
   const [folderMenuId, setFolderMenuId] = useState<number | null>(null)
+  const [noteTabs, setNoteTabs] = useState<number[]>([])
+  const [notesSearch, setNotesSearch] = useState('')
+  const [graphOpen, setGraphOpen] = useState(false)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -132,14 +140,15 @@ function App() {
   const todayEvents = [...events].sort((left, right) =>
     new Date(left.start.dateTime ?? `${left.start.date}T00:00:00`).getTime() - new Date(right.start.dateTime ?? `${right.start.date}T00:00:00`).getTime())
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0] ?? null
-  const visibleNotes = activeFolderId === 'all' ? notes : notes.filter((note) => note.folderId === activeFolderId)
+  const visibleNotes = (activeFolderId === 'all' ? notes : notes.filter((note) => note.folderId === activeFolderId)).filter((note) => note.text.toLocaleLowerCase('ru').includes(notesSearch.toLocaleLowerCase('ru')))
+  const backlinks = selectedNote ? notes.filter((note) => [...note.text.matchAll(/\[\[([^\]|#]+)/g)].some((match) => match[1].trim().toLocaleLowerCase('ru') === noteTitle(selectedNote.text).toLocaleLowerCase('ru'))) : []
 
   function openNotes() {
     setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
     setNotesOpen(true)
   }
 
-  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false) }
+  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false); setGraphOpen(false); setNoteTabs((current) => current.includes(id) ? current : [...current, id]) }
   function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true) }
   async function createFolder() {
     const name = window.prompt('Название новой папки')?.trim()
@@ -172,14 +181,25 @@ function App() {
     const updated = await response.json() as Note
     setNotes((current) => current.map((note) => note.id === updated.id ? updated : note))
   }
-  async function saveEditedNote() {
-    if (!selectedNote || !editingNoteText.trim()) return
+  async function createWorkspaceNote() {
+    const text = '# Новая заметка\n\n'
+    const response = await fetch('/api/notes', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text, folderId: typeof activeFolderId === 'number' ? activeFolderId : null }) })
+    if (!response.ok) return setNotesError('Не удалось создать заметку')
+    const created = await response.json() as Note
+    setNotes((current) => [created, ...current]); selectNote(created.id); setEditingNoteText(created.text); setEditingNote(true)
+  }
+  function closeTab(id: number) {
+    setNoteTabs((current) => current.filter((item) => item !== id))
+    if (selectedNoteId === id) setSelectedNoteId(noteTabs.filter((item) => item !== id).at(-1) ?? null)
+  }
+  async function saveEditedNote(source = editingNoteText, keepEditing = false) {
+    if (!selectedNote || !source.trim()) return
     try {
-      const response = await fetch(`/api/notes/${selectedNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text: editingNoteText, folderId: selectedNote.folderId }) })
+      const response = await fetch(`/api/notes/${selectedNote.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() }, body: JSON.stringify({ text: source, folderId: selectedNote.folderId }) })
       if (!response.ok) throw new Error()
       const updated = await response.json() as Note
       setNotes((current) => current.map((note) => note.id === updated.id ? updated : note))
-      setEditingNote(false); setNotesError('')
+      if (!keepEditing) setEditingNote(false); setNotesError('')
     } catch { setNotesError('Не удалось сохранить изменения') }
   }
 
@@ -331,17 +351,20 @@ function App() {
         <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
           <nav className="notes-sidebar">
             <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
+            <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button></div>
             <small>Пространство</small>
             <div className="folder-list"><button className={activeFolderId === 'all' ? 'active' : ''} onClick={() => setActiveFolderId('all')}><Folder size={16} />Все заметки <span>{notes.length}</span></button>{folders.map((folder) => <div className={`folder-row ${activeFolderId === folder.id ? 'active' : ''}`} key={folder.id}><button onClick={() => setActiveFolderId(folder.id)}><Folder size={16} />{folder.name}<span>{notes.filter((note) => note.folderId === folder.id).length}</span></button><button className="folder-menu" onClick={() => setFolderMenuId((current) => current === folder.id ? null : folder.id)} aria-label="Настройки папки"><MoreHorizontal size={16} /></button>{folderMenuId === folder.id && <div className="folder-popover"><button onClick={() => { setFolderMenuId(null); void manageFolder(folder) }}><Pencil size={14} />Переименовать или удалить</button></div>}</div>)}</div>
             <button className="new-folder" type="button" onClick={() => void createFolder()}><FolderPlus size={16} />Новая папка</button>
           </nav>
           <aside className="notes-index">
             <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div><button type="button" onClick={() => setNotesOpen(false)} className="mobile-close"><X size={19} /></button></header>
+            <label className="notes-search"><Search size={15} /><input value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} placeholder="Поиск" /></label>
             <div className="notes-list">{visibleNotes.length ? visibleNotes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{noteTitle(note.text)}</strong><p>{note.text.replace(/[#*_`>|\[\]-]/g, '').replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">В этой папке пока пусто</p>}</div>
           </aside>
           <article className="note-reader">
+            <div className="note-tabs">{noteTabs.map((id) => { const note = notes.find((item) => item.id === id); return note && <button className={selectedNoteId === id ? 'active' : ''} key={id} onClick={() => selectNote(id)}><span>{noteTitle(note.text)}</span><i onClick={(event) => { event.stopPropagation(); closeTab(id) }}><X size={13} /></i></button> })}<button className="tab-add" onClick={() => void createWorkspaceNote()}><Plus size={16} /></button></div>
             <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>
-            {selectedNote ? editingNote ? <Suspense fallback={<div className="note-placeholder">Открываю редактор…</div>}><NoteEditor key={selectedNote.id} value={editingNoteText} onChange={setEditingNoteText} onCancel={() => setEditingNote(false)} onSave={() => void saveEditedNote()} /></Suspense> : <div className="note-content markdown-preview editable-document" onClick={() => startEditingNote(selectedNote)} dangerouslySetInnerHTML={markdown(selectedNote.text)} /> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
+            {graphOpen ? <Suspense fallback={<div className="note-placeholder">Строю граф…</div>}><NoteGraph notes={notes} activeId={selectedNoteId} onOpen={selectNote} /></Suspense> : selectedNote ? editingNote ? <Suspense fallback={<div className="note-placeholder">Открываю редактор…</div>}><NoteEditor key={selectedNote.id} value={editingNoteText} onChange={setEditingNoteText} onCancel={() => setEditingNote(false)} onSave={(value) => void saveEditedNote(value)} onAutosave={(value) => void saveEditedNote(value, true)} /></Suspense> : <><div className="note-content markdown-preview editable-document" onClick={(event) => { const link = (event.target as HTMLElement).closest('a'); if (link?.getAttribute('href')?.startsWith('note://')) { event.preventDefault(); const target = decodeURIComponent(link.getAttribute('href')!.slice(7)); const note = notes.find((item) => noteTitle(item.text).toLocaleLowerCase('ru') === target.toLocaleLowerCase('ru')); if (note) selectNote(note.id); return } startEditingNote(selectedNote) }} dangerouslySetInnerHTML={markdown(selectedNote.text)} />{backlinks.length > 0 && <aside className="backlinks"><strong>Обратные ссылки</strong>{backlinks.map((note) => <button key={note.id} onClick={() => selectNote(note.id)}><Network size={14} />{noteTitle(note.text)}</button>)}</aside>}</> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
           </article>
         </section>
       </div>}

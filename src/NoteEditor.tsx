@@ -8,15 +8,17 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import TurndownService from 'turndown'
 import { marked } from 'marked'
+import { useRef } from 'react'
 
 const turndown = new TurndownService({ headingStyle: 'atx', bulletListMarker: '-' })
 
-export default function NoteEditor({ value, onChange, onCancel, onSave }: { value: string; onChange: (value: string) => void; onCancel: () => void; onSave: () => void }) {
+export default function NoteEditor({ value, onChange, onCancel, onSave, onAutosave }: { value: string; onChange: (value: string) => void; onCancel: () => void; onSave: (value: string) => void; onAutosave: (value: string) => void }) {
+  const timer = useRef<number | null>(null)
   const editor = useEditor({
     extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true }), Table.configure({ resizable: true }), TableRow, TableHeader, TableCell],
     content: marked.parse(value, { async: false }) as string,
     editorProps: { attributes: { class: 'notion-editor', spellcheck: 'true' } },
-    onUpdate: ({ editor }) => onChange(turndown.turndown(editor.getHTML())),
+    onUpdate: ({ editor }) => { const markdown = turndown.turndown(editor.getHTML()); onChange(markdown); if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(() => onAutosave(markdown), 900) },
   })
   if (!editor) return null
   return <div className="live-note-editor">
@@ -33,6 +35,6 @@ export default function NoteEditor({ value, onChange, onCancel, onSave }: { valu
       <button onClick={() => editor.chain().focus().setHorizontalRule().run()}>Линия</button>
     </div>
     <EditorContent editor={editor} />
-    <footer><button type="button" onClick={onCancel}>Отмена</button><button type="button" className="save" onClick={onSave}>Сохранить</button></footer>
+    <footer><span>Сохраняется автоматически</span><button type="button" onClick={onCancel}>Закрыть</button><button type="button" className="save" onClick={() => onSave(turndown.turndown(editor.getHTML()))}>Сохранить</button></footer>
   </div>
 }

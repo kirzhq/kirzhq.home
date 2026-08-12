@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import CalendarPage from './CalendarPage'
 const NoteEditor = lazy(() => import('./NoteEditor'))
 const NoteGraph = lazy(() => import('./NoteGraph'))
@@ -109,10 +109,14 @@ function App() {
   const [folderDialog, setFolderDialog] = useState<FolderDialog>(null)
   const [folderNameDraft, setFolderNameDraft] = useState('')
   const [tagDraft, setTagDraft] = useState('')
+  const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem('notes-sidebar-width')) || 210)
+  const [indexWidth, setIndexWidth] = useState(() => Number(localStorage.getItem('notes-index-width')) || 300)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
   }, [theme])
+  useEffect(() => { localStorage.setItem('notes-sidebar-width', String(sidebarWidth)) }, [sidebarWidth])
+  useEffect(() => { localStorage.setItem('notes-index-width', String(indexWidth)) }, [indexWidth])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)
@@ -164,6 +168,24 @@ function App() {
   function openNotes() {
     setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
     setNotesOpen(true)
+  }
+  function startPanelResize(panel: 'sidebar' | 'index', event: ReactPointerEvent<HTMLButtonElement>) {
+    event.preventDefault()
+    const origin = event.clientX
+    const initial = panel === 'sidebar' ? sidebarWidth : indexWidth
+    const move = (moveEvent: PointerEvent) => {
+      const next = initial + moveEvent.clientX - origin
+      if (panel === 'sidebar') setSidebarWidth(Math.min(330, Math.max(170, next)))
+      else setIndexWidth(Math.min(480, Math.max(230, next)))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      document.body.classList.remove('resizing-panels')
+    }
+    document.body.classList.add('resizing-panels')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -404,7 +426,7 @@ function App() {
       </main>
 
       {notesOpen && <div className={`notes-modal ${notesFullscreen ? 'fullscreen' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
-        <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
+        <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки" style={{ '--notes-sidebar': `${sidebarWidth}px`, '--notes-index': `${indexWidth}px` } as CSSProperties}>
           <nav className="notes-sidebar">
             <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
             <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button><button onClick={() => setCommandOpen(true)} title="Команды"><Search size={18} /></button><button onClick={() => void openHistory()} title="История"><History size={18} /></button><button className={propertiesOpen ? 'active' : ''} onClick={() => setPropertiesOpen((current) => !current)} title="Свойства"><SlidersHorizontal size={18} /></button></div>
@@ -413,11 +435,13 @@ function App() {
             {tags.length > 0 && <><small className="tags-label">Теги</small><div className="tag-list">{tags.map((tag) => <button className={activeTag === tag ? 'active' : ''} key={tag} onClick={() => setActiveTag((current) => current === tag ? null : tag)}><Hash size={13} />{tag}</button>)}</div></>}
             <button className="new-folder" type="button" onClick={() => openFolderDialog('create')}><FolderPlus size={16} />Новая папка</button>
           </nav>
+          <button className="panel-resizer sidebar-resizer" type="button" onPointerDown={(event) => startPanelResize('sidebar', event)} aria-label="Изменить ширину панели папок" />
           <aside className="notes-index">
             <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div><button type="button" onClick={() => setNotesOpen(false)} className="mobile-close"><X size={19} /></button></header>
             <label className="notes-search"><Search size={15} /><input value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} placeholder="Поиск" /></label>
             <div className="notes-list">{visibleNotes.length ? visibleNotes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{noteTitle(note.text)}</strong><p>{note.text.replace(/[#*_`>|\[\]-]/g, '').replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">В этой папке пока пусто</p>}</div>
           </aside>
+          <button className="panel-resizer index-resizer" type="button" onPointerDown={(event) => startPanelResize('index', event)} aria-label="Изменить ширину списка заметок" />
           <article className="note-reader">
             <div className="note-tabs">{noteTabs.map((id) => { const note = notes.find((item) => item.id === id); return note && <button className={selectedNoteId === id ? 'active' : ''} key={id} onClick={() => selectNote(id)}><span>{noteTitle(note.text)}</span><i onClick={(event) => { event.stopPropagation(); closeTab(id) }}><X size={13} /></i></button> })}<button className="tab-add" onClick={() => void createWorkspaceNote()}><Plus size={16} /></button></div>
             <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" onClick={exportSelectedNote} title="Скачать Markdown"><Download size={19} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>

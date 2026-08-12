@@ -366,6 +366,17 @@ select {
   .note-reader .note-meta { display: none; }.note-reader > header { justify-content: flex-end; }.note-reader > header button { width: 34px; height: 34px; }.note-edit textarea, .note-edit > .markdown-preview { width: 100%; }.note-edit textarea, .note-edit > .markdown-preview { padding: 24px 16px 60px; }.markdown-toolbar { padding: 6px 9px; }
 }
 
+/* Keep the native select arrow replacement stable after component backgrounds. */
+select,
+.note-folder-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 42px;
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+}
+
 /* Final notes workspace overrides live after the responsive base rules. */
 .notes-workspace-open { overflow: hidden; overscroll-behavior: none; }
 .notes-modal, .notes-browser { overscroll-behavior: contain; }

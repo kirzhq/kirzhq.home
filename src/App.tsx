@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   CircleDollarSign,
@@ -21,11 +20,9 @@ import { useEffect, useMemo, useState } from 'react'
 import CalendarPage from './CalendarPage'
 
 type Theme = 'light' | 'dark'
-type CalendarEvent = { id: string; date: string; title: string }
+type CalendarEvent = { id: string; summary?: string; start: { date?: string; dateTime?: string }; end: { date?: string; dateTime?: string } }
 type Note = { id: number; text: string; createdAt: string }
 type Passkey = { credentialId: string; label: string | null; created: string | null; lastUsed: string | null; transports: string; backupEligible: boolean; backupState: boolean }
-
-const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 function greeting(hour: number) {
   if (hour < 6) return 'Доброй ночи'
@@ -49,15 +46,6 @@ function dateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const stored = localStorage.getItem(key)
-    return stored ? JSON.parse(stored) as T : fallback
-  } catch {
-    return fallback
-  }
-}
-
 function App() {
   const [now, setNow] = useState(() => new Date())
   const [theme, setTheme] = useState<Theme>(() => {
@@ -65,10 +53,9 @@ function App() {
     if (saved) return saved
     return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
   })
-  const [shownMonth, setShownMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
-  const [selectedDate, setSelectedDate] = useState(() => dateKey(now))
-  const [events, setEvents] = useState<CalendarEvent[]>(() => readStorage('home-calendar-events', []))
-  const [eventTitle, setEventTitle] = useState('')
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [eventsLoading, setEventsLoading] = useState(true)
+  const [eventsError, setEventsError] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
   const [noteText, setNoteText] = useState('')
   const [notesLoading, setNotesLoading] = useState(true)
@@ -83,7 +70,19 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
 
-  useEffect(() => localStorage.setItem('home-calendar-events', JSON.stringify(events)), [events])
+  useEffect(() => {
+    const start = new Date(now); start.setHours(0, 0, 0, 0)
+    const end = new Date(start); end.setDate(end.getDate() + 1)
+    const query = new URLSearchParams({ timeMin: start.toISOString(), timeMax: end.toISOString() })
+    fetch(`/api/calendar/events?${query}`)
+      .then((response) => {
+        if (!response.ok) throw new Error()
+        return response.json() as Promise<{ items?: CalendarEvent[] }>
+      })
+      .then((body) => { setEvents(body.items ?? []); setEventsError('') })
+      .catch(() => setEventsError('Не удалось загрузить расписание'))
+      .finally(() => setEventsLoading(false))
+  }, [dateKey(now)])
   useEffect(() => {
     fetch('/api/notes')
       .then((response) => {
@@ -103,18 +102,8 @@ function App() {
     [now],
   )
 
-  const calendarDays = useMemo(() => {
-    const firstWeekday = (shownMonth.getDay() + 6) % 7
-    const daysInMonth = new Date(shownMonth.getFullYear(), shownMonth.getMonth() + 1, 0).getDate()
-    return [
-      ...Array.from({ length: firstWeekday }, () => null),
-      ...Array.from({ length: daysInMonth }, (_, index) => new Date(shownMonth.getFullYear(), shownMonth.getMonth(), index + 1)),
-    ]
-  }, [shownMonth])
-
-  const selectedEvents = events
-    .filter((event) => event.date === selectedDate)
-    .sort((left, right) => left.title.localeCompare(right.title, 'ru'))
+  const todayEvents = [...events].sort((left, right) =>
+    new Date(left.start.dateTime ?? `${left.start.date}T00:00:00`).getTime() - new Date(right.start.dateTime ?? `${right.start.date}T00:00:00`).getTime())
 
   async function signOut() {
     const token = document.cookie.split('; ')
@@ -125,14 +114,6 @@ function App() {
       headers: token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {},
     })
     window.location.assign('/login')
-  }
-
-  function addEvent(event: React.FormEvent) {
-    event.preventDefault()
-    const title = eventTitle.trim()
-    if (!title) return
-    setEvents((current) => [...current, { id: crypto.randomUUID(), date: selectedDate, title }])
-    setEventTitle('')
   }
 
   function csrfToken() {
@@ -220,51 +201,29 @@ function App() {
           <div className="section-heading">
             <div><p className="eyebrow">Приложения</p><h2 id="services-title">Сервисы</h2></div>
           </div>
-          <div className="service-grid compact">
+          <div className="home-grid">
             <a className="service-card available" href="https://fin.kirzhq.ru">
               <span className="service-icon violet"><CircleDollarSign size={26} /></span>
               <div className="card-copy"><h3>Финансы</h3><p>Расходы, доходы, долги и автомобиль</p></div>
               <span className="card-action">Открыть сервис <ArrowUpRight size={18} /></span>
             </a>
-            <a className="service-card available mail-card" href="https://mail.kirzhq.ru">
-              <span className="service-icon coral"><Mail size={26} /></span>
-              <div className="card-copy"><h3>Почта</h3><p>Читать и отправлять письма с личного домена через Mail.ru.</p></div>
-              <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
-            </a>
-          </div>
-        </section>
 
-        <section className="workspace-grid">
-          <article className="workspace-card calendar-card">
+            <article className="workspace-card calendar-card">
             <div className="widget-heading">
-              <a className="calendar-open-link" href="/calendar"><span className="widget-icon blue"><CalendarDays size={21} /></span><div><p className="eyebrow">Планы</p><h2>Календарь</h2></div></a>
-              <div className="month-switcher">
-                <button type="button" onClick={() => setShownMonth(new Date(shownMonth.getFullYear(), shownMonth.getMonth() - 1, 1))} aria-label="Предыдущий месяц"><ArrowLeft size={18} /></button>
-                <strong>{new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(shownMonth)}</strong>
-                <button type="button" onClick={() => setShownMonth(new Date(shownMonth.getFullYear(), shownMonth.getMonth() + 1, 1))} aria-label="Следующий месяц"><ArrowRight size={18} /></button>
-              </div>
+              <a className="calendar-open-link" href="/calendar"><span className="widget-icon blue"><CalendarDays size={21} /></span><div><p className="eyebrow">Планы</p><h2>Сегодня</h2></div></a>
+              <a className="today-calendar-link" href="/calendar">В календарь <ArrowUpRight size={17} /></a>
             </div>
-            <div className="calendar">
-              {weekDays.map((day) => <span className="weekday" key={day}>{day}</span>)}
-              {calendarDays.map((date, index) => date ? (
-                <button type="button" key={dateKey(date)}
-                  className={`${dateKey(date) === selectedDate ? 'selected' : ''} ${dateKey(date) === dateKey(now) ? 'today' : ''}`}
-                  onClick={() => setSelectedDate(dateKey(date))}>
-                  <span>{date.getDate()}</span>
-                  {events.some((event) => event.date === dateKey(date)) && <i />}
-                </button>
-              ) : <span className="calendar-empty" key={`empty-${index}`} />)}
-            </div>
-            <div className="day-agenda">
-              <div className="agenda-title">
-                <strong>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(new Date(`${selectedDate}T12:00:00`))}</strong>
-                <span>{selectedEvents.length ? `${selectedEvents.length} событий` : 'Планов пока нет'}</span>
-              </div>
-              {selectedEvents.map((item) => <div className="agenda-item" key={item.id}><i /><span>{item.title}</span><button type="button" onClick={() => setEvents((current) => current.filter((event) => event.id !== item.id))} aria-label="Удалить событие"><Trash2 size={15} /></button></div>)}
-              <form className="inline-add" onSubmit={addEvent}>
-                <input value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} placeholder="Добавить событие на выбранный день" />
-                <button type="submit" aria-label="Добавить"><Plus size={19} /></button>
-              </form>
+            <div className="today-date"><strong>{now.getDate()}</strong><span>{new Intl.DateTimeFormat('ru-RU', { weekday: 'long', month: 'long' }).format(now)}</span></div>
+            <div className="today-events">
+              {eventsLoading && <p className="today-events-state">Загружаю расписание…</p>}
+              {eventsError && <p className="today-events-state error">{eventsError}</p>}
+              {!eventsLoading && !eventsError && !todayEvents.length && <p className="today-events-state">На сегодня событий нет</p>}
+              {todayEvents.map((item) => {
+                const allDay = !item.start.dateTime
+                const start = new Date(item.start.dateTime ?? `${item.start.date}T00:00:00`)
+                const end = new Date(item.end.dateTime ?? `${item.end.date}T00:00:00`)
+                return <a href="/calendar" className="today-event" key={item.id}><time>{allDay ? 'Весь день' : new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(start)}</time><i /><div><strong>{item.summary || 'Без названия'}</strong>{!allDay && <span>до {new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(end)}</span>}</div><ArrowUpRight size={18} /></a>
+              })}
             </div>
           </article>
 
@@ -290,6 +249,13 @@ function App() {
               ))}
             </div>
           </article>
+
+            <a className="service-card available mail-card" href="https://mail.kirzhq.ru">
+              <span className="service-icon coral"><Mail size={26} /></span>
+              <div className="card-copy"><h3>Почта</h3><p>Читать и отправлять письма с личного домена через Mail.ru.</p></div>
+              <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
+            </a>
+          </div>
         </section>
       </main>
 

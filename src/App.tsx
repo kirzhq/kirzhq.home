@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import CalendarPage from './CalendarPage'
@@ -60,6 +61,8 @@ function App() {
   const [noteText, setNoteText] = useState('')
   const [notesLoading, setNotesLoading] = useState(true)
   const [notesError, setNotesError] = useState('')
+  const [notesOpen, setNotesOpen] = useState(false)
+  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null)
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
@@ -104,6 +107,12 @@ function App() {
 
   const todayEvents = [...events].sort((left, right) =>
     new Date(left.start.dateTime ?? `${left.start.date}T00:00:00`).getTime() - new Date(right.start.dateTime ?? `${right.start.date}T00:00:00`).getTime())
+  const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0] ?? null
+
+  function openNotes() {
+    setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
+    setNotesOpen(true)
+  }
 
   async function signOut() {
     const token = document.cookie.split('; ')
@@ -229,25 +238,15 @@ function App() {
 
           <article className="workspace-card notes-card">
             <div className="widget-heading">
-              <div><span className="widget-icon mint"><NotebookPen size={21} /></span><div><p className="eyebrow">Личное</p><h2>Заметки</h2></div></div>
-              <span className="item-count">{notes.length}</span>
+              <button className="notes-open" type="button" onClick={openNotes}><span className="widget-icon mint"><NotebookPen size={21} /></span><span><small className="eyebrow">Личное</small><strong>Заметки</strong></span></button>
+              <button className="item-count" type="button" onClick={openNotes} aria-label="Открыть сохранённые заметки">{notes.length}</button>
             </div>
             <form className="note-editor" onSubmit={addNote}>
               <textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} placeholder="Запиши мысль, список покупок или важную информацию…" />
               <button type="submit"><Plus size={18} /> Сохранить заметку</button>
             </form>
-            <div className="saved-notes">
-              <div className="saved-notes-title"><strong>Сохранённые</strong><span>{notesLoading ? 'Загрузка…' : notes.length ? 'Новые сверху' : 'Пока пусто'}</span></div>
-              {notesError && <p className="notes-error">{notesError}</p>}
-              {notes.map((note) => (
-                <article className="note-item" key={note.id}>
-                  <p>{note.text}</p>
-                  <footer><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time>
-                    <button type="button" onClick={() => void deleteNote(note.id)} aria-label="Удалить заметку"><Trash2 size={15} /></button>
-                  </footer>
-                </article>
-              ))}
-            </div>
+            {notesError && <p className="notes-error">{notesError}</p>}
+            <button className="browse-notes" type="button" onClick={openNotes}><span>{notesLoading ? 'Загружаю заметки…' : notes.length ? `Открыть сохранённые · ${notes.length}` : 'Сохранённых заметок пока нет'}</span><ArrowUpRight size={18} /></button>
           </article>
 
             <a className="service-card available mail-card" href="https://mail.kirzhq.ru">
@@ -258,6 +257,19 @@ function App() {
           </div>
         </section>
       </main>
+
+      {notesOpen && <div className="notes-modal" onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
+        <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки">
+          <aside>
+            <header><div><small>Личное</small><h2>Заметки</h2></div><span>{notes.length}</span></header>
+            <div className="notes-list">{notes.length ? notes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => setSelectedNoteId(note.id)}><strong>{note.text.split('\n')[0] || 'Без названия'}</strong><p>{note.text.replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">Заметок пока нет</p>}</div>
+          </aside>
+          <article className="note-reader">
+            <header><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time><div>{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)} aria-label="Удалить заметку"><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesOpen(false)} aria-label="Закрыть"><X size={21} /></button></div></header>
+            {selectedNote ? <div className="note-content">{selectedNote.text}</div> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
+          </article>
+        </section>
+      </div>}
 
       <footer className="site-footer"><span>home.kirzhq.ru</span><span>Личное пространство</span></footer>
     </div>

@@ -143,17 +143,24 @@ textarea { min-height: 140px; padding: 14px; resize: vertical; line-height: 1.55
 input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow: 0 0 0 3px rgba(122, 104, 245, .12); }
 .inline-add button, .note-editor > button { border: 0; border-radius: 12px; color: white; background: var(--primary); cursor: pointer; }
 .inline-add button { display: grid; place-items: center; }
-.item-count { display: grid; min-width: 34px; height: 34px; place-items: center; border-radius: 11px; color: var(--primary); background: rgba(122, 104, 245, .12); font-size: 13px; font-weight: 800; }
+.item-count { display: grid; min-width: 34px; height: 34px; place-items: center; border: 0; border-radius: 11px; color: var(--primary); background: rgba(122, 104, 245, .12); font-size: 13px; font-weight: 800; cursor: pointer; }
 .note-editor { display: grid; gap: 10px; }
 .note-editor > button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 43px; font-weight: 800; font-size: 13px; }
 .saved-notes { margin-top: 24px; }
 .notes-card { display: flex; flex-direction: column; }
-.notes-card .saved-notes { flex: 1; }
+.notes-open { display: flex; align-items: center; gap: 13px; padding: 0; border: 0; color: var(--text); background: transparent; text-align: left; cursor: pointer; }.notes-open small, .notes-open strong { display: block; }.notes-open small { margin-bottom: 4px; }.notes-open strong { font-size: 23px; letter-spacing: -.03em; }.notes-open:hover strong { color: var(--primary); }
+.notes-card .note-editor textarea { min-height: 190px; }
+.browse-notes { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-top: auto; padding: 0 4px; border: 0; color: var(--muted); background: transparent; font-size: 13px; font-weight: 750; cursor: pointer; }.browse-notes:hover { color: var(--primary); }
 .notes-error { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; color: #ff846c; background: rgba(255, 112, 86, .1); font-size: 12px; }
 .note-item { margin-bottom: 9px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-soft); }
 .note-item p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-item footer { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; color: var(--muted); font-size: 11px; }
 .note-item button:hover, .agenda-item button:hover { color: #ff846c; }
+.notes-modal { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; padding: clamp(18px, 4vw, 58px); background: rgba(8,6,15,.72); backdrop-filter: blur(13px); }
+.notes-browser { display: grid; grid-template-columns: minmax(250px, 34%) minmax(0, 1fr); width: min(1120px, 100%); height: min(760px, 86vh); overflow: hidden; border: 1px solid var(--border); border-radius: 28px; background: var(--surface); box-shadow: 0 38px 100px rgba(0,0,0,.42); }
+.notes-browser > aside { min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--surface-soft); }.notes-browser > aside > header { display: flex; align-items: flex-end; justify-content: space-between; min-height: 104px; padding: 24px 22px 18px; border-bottom: 1px solid var(--border); }.notes-browser aside header small { color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }.notes-browser aside header h2 { margin-top: 5px; font-size: 29px; }.notes-browser aside header > span { color: var(--muted); font-size: 12px; }
+.notes-list { height: calc(100% - 104px); overflow-y: auto; padding: 10px; }.notes-list > button { display: block; width: 100%; padding: 15px 14px; overflow: hidden; border: 0; border-radius: 14px; color: var(--text); background: transparent; text-align: left; cursor: pointer; }.notes-list > button:hover { background: var(--surface-hover); }.notes-list > button.active { background: rgba(122,104,245,.16); }.notes-list strong, .notes-list p, .notes-list time { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.notes-list strong { font-size: 14px; }.notes-list p { margin: 5px 0; color: var(--muted); font-size: 12px; }.notes-list time { color: var(--muted); font-size: 10px; }.notes-empty { margin: 50px 10px; color: var(--muted); text-align: center; }
+.note-reader { min-width: 0; display: flex; flex-direction: column; }.note-reader > header { display: flex; align-items: center; justify-content: space-between; min-height: 70px; padding: 12px 18px 12px 28px; border-bottom: 1px solid var(--border); }.note-reader > header time { color: var(--muted); font-size: 11px; text-transform: capitalize; }.note-reader > header div { display: flex; gap: 7px; }.note-reader > header button { display: grid; width: 40px; height: 40px; place-items: center; border: 1px solid var(--border); border-radius: 12px; color: var(--muted); background: var(--surface-soft); cursor: pointer; }.note-reader > header button:hover { color: var(--text); }.note-reader > header button.delete:hover { color: #ff846c; }.note-content { flex: 1; padding: 42px clamp(28px, 5vw, 70px); overflow-y: auto; font-size: 18px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }.note-placeholder { flex: 1; display: grid; align-content: center; justify-items: center; gap: 12px; color: var(--muted); }.note-placeholder p { margin: 0; }
 .site-footer { justify-content: space-between; padding: 28px 0 36px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; }
 
 .calendar-page { min-height: 100vh; }
@@ -265,6 +272,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .service-grid.compact { grid-template-columns: 1fr; }
   .home-grid { grid-template-rows: 165px 370px 370px 165px; }
   .home-grid .service-card { grid-template-columns: auto 1fr; align-content: center; }
+  .notes-card .note-editor textarea { min-height: 175px; }
   .today-date strong { font-size: 46px; }
   .today-events { max-height: 230px; }
   .service-card { min-height: 165px; grid-template-columns: auto 1fr; }
@@ -287,4 +295,8 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
   .full-month-calendar > button span { min-height: 25px; gap: 3px; padding: 4px; font-size: 9px; }.full-month-calendar > button span i { display: none; }.full-month-calendar > button span time { flex-basis: 30px; font-size: 8px; }
   .full-weekday { padding: 9px 2px; }
   .event-time-row { grid-template-columns: 1fr; }
+  .notes-modal { padding: 10px; }
+  .notes-browser { grid-template-columns: 42% minmax(0, 1fr); height: 88vh; border-radius: 20px; }
+  .notes-browser > aside > header { min-height: 82px; padding: 17px 13px 13px; }.notes-browser aside header h2 { font-size: 21px; }.notes-list { height: calc(100% - 82px); padding: 6px; }.notes-list > button { padding: 12px 10px; }.notes-list p { display: none; }
+  .note-reader > header { padding: 8px 9px 8px 13px; }.note-reader > header time { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.note-content { padding: 25px 18px; font-size: 16px; }
 }

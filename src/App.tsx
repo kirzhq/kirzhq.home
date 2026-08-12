@@ -117,6 +117,20 @@ function App() {
   }, [theme])
   useEffect(() => { localStorage.setItem('notes-sidebar-width', String(sidebarWidth)) }, [sidebarWidth])
   useEffect(() => { localStorage.setItem('notes-index-width', String(indexWidth)) }, [indexWidth])
+  useEffect(() => {
+    if (!notesOpen) return
+    const previousOverflow = document.body.style.overflow
+    const previousPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    document.body.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
+    document.body.classList.add('notes-workspace-open')
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.body.style.paddingRight = previousPaddingRight
+      document.body.classList.remove('notes-workspace-open')
+    }
+  }, [notesOpen])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 30_000)

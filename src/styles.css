@@ -355,6 +355,9 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 }
 
 /* Final notes workspace overrides live after the responsive base rules. */
+.notes-workspace-open { overflow: hidden; overscroll-behavior: none; }
+.notes-modal, .notes-browser { overscroll-behavior: contain; }
+.notes-sidebar, .notes-index, .note-reader, .notes-list, .note-content, .live-note-editor > div:nth-child(2), .revision-panel, .note-properties, .command-palette { overscroll-behavior: contain; }
 .notes-browser { grid-template-columns: var(--notes-sidebar, 210px) var(--notes-index, 300px) minmax(420px, 1fr); }
 .notes-index .mobile-close { display: none; }
 .note-folder-select { width: auto; min-width: 132px; max-width: 190px; height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background-color: var(--surface-soft); font-size: 12px; font-weight: 650; cursor: pointer; }

@@ -157,6 +157,18 @@ input, textarea { width: 100%; outline: none; border: 1px solid var(--border); b
 input { height: 42px; padding: 0 13px; }
 textarea { min-height: 140px; padding: 14px; resize: vertical; line-height: 1.55; }
 input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow: 0 0 0 3px rgba(122, 104, 245, .12); }
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3.25 6 4.75 4.75L12.75 6' stroke='%23D7D4E2' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+}
+:root[data-theme='light'] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3.25 6 4.75 4.75L12.75 6' stroke='%236F6B7C' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
 .inline-add button, .note-editor > button { border: 0; border-radius: 12px; color: white; background: var(--primary); cursor: pointer; }
 .inline-add button { display: grid; place-items: center; }
 .item-count { display: grid; min-width: 34px; height: 34px; place-items: center; border: 0; border-radius: 11px; color: var(--primary); background: rgba(122, 104, 245, .12); font-size: 13px; font-weight: 800; cursor: pointer; }
@@ -360,7 +372,7 @@ input:focus, textarea:focus { border-color: rgba(122, 104, 245, .7); box-shadow:
 .notes-sidebar, .notes-index, .note-reader, .notes-list, .note-content, .live-note-editor > div:nth-child(2), .revision-panel, .note-properties, .command-palette { overscroll-behavior: contain; }
 .notes-browser { grid-template-columns: var(--notes-sidebar, 210px) var(--notes-index, 300px) minmax(420px, 1fr); }
 .notes-index .mobile-close { display: none; }
-.note-folder-select { width: auto; min-width: 132px; max-width: 190px; height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background-color: var(--surface-soft); font-size: 12px; font-weight: 650; cursor: pointer; }
+.note-folder-select { width: auto; min-width: 142px; max-width: 210px; height: 36px; padding: 0 42px 0 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background-color: var(--surface-soft); font-size: 12px; font-weight: 650; cursor: pointer; }
 .live-note-editor .markdown-toolbar { display: flex; width: min(800px, calc(100% - 56px)); min-height: 46px; margin: 12px auto 0; padding: 6px; overflow-x: auto; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-soft); }
 .live-note-editor .markdown-toolbar button { flex: none; height: 32px; padding: 0 10px; }
 .live-note-editor .tiptap { padding-top: 40px; }

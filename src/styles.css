@@ -3,16 +3,16 @@
 :root {
   font-family: 'Manrope', system-ui, sans-serif;
   color: #f7f5ff;
-  background: #15131f;
+  background: #101113;
   font-synthesis: none;
-  --bg: #15131f;
-  --surface: #1e1b2a;
-  --surface-soft: #242131;
-  --surface-hover: #29253a;
-  --border: rgba(255, 255, 255, 0.09);
-  --text: #f7f5ff;
-  --muted: #a7a2b6;
-  --primary: #7a68f5;
+  --bg: #101113;
+  --surface: #1b1e22;
+  --surface-soft: #24282e;
+  --surface-hover: #2b3037;
+  --border: rgba(255, 255, 255, 0.11);
+  --text: #f1f2f4;
+  --muted: #9da3ad;
+  --primary: #8374f4;
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
 }
 .note-properties { position: absolute; z-index: 18; top: 6.8rem; right: 1rem; width: min(22rem, calc(100% - 2rem)); max-height: calc(100% - 7.8rem); overflow: auto; padding: 1.15rem; border: 1px solid var(--border); border-radius: 1rem; color: var(--text); background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 22px 60px rgba(0,0,0,.28); backdrop-filter: blur(18px); }

@@ -59,6 +59,16 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
   }, [view])
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.body.classList.add('calendar-workspace-open')
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.body.classList.remove('calendar-workspace-open')
+    }
+  }, [])
+
+  useEffect(() => {
     fetch('/api/calendar/status').then((response) => response.json()).then(setStatus)
       .catch(() => setError('Не удалось проверить подключение Google Calendar'))
   }, [])
@@ -170,31 +180,38 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
   return <div className="calendar-page">
     <header className="calendar-topbar">
       <div className="calendar-brand">
-        <a href="/" className="calendar-back"><ArrowLeft size={18} /> Мой дом</a>
-        <div><span><CalendarDays size={23} /></span><div><p>Планы</p><h1>Календарь</h1></div></div>
+        <a href="/" className="calendar-back" aria-label="Вернуться домой"><ArrowLeft size={19} /></a>
+        <div><span><CalendarDays size={22} /></span><div><h1>Календарь</h1></div></div>
+      </div>
+      <div className="calendar-header-navigation date-navigation">
+        <button onClick={() => setCursor(new Date())}>Сегодня</button>
+        <button onClick={() => move(-1)} aria-label="Назад"><ChevronLeft size={19} /></button>
+        <button onClick={() => move(1)} aria-label="Вперёд"><ArrowRight size={19} /></button>
+        <h2>{title}</h2>
       </div>
       <div className="calendar-page-actions">
-        <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
-          {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
-        {status?.connected && <button className="calendar-secondary" onClick={() => void disconnectGoogle()}><Unplug size={17} /> Отключить Google</button>}
-        {status?.connected && <button className="calendar-primary" onClick={() => createEventAt(key(cursor))}><Plus size={18} /> Событие</button>}
-      </div>
-    </header>
-
-    <main className="calendar-main">
-      <section className="calendar-toolbar">
-        <div className="date-navigation">
-          <button onClick={() => setCursor(new Date())}>Сегодня</button>
-          <button onClick={() => move(-1)} aria-label="Назад"><ChevronLeft size={20} /></button>
-          <button onClick={() => move(1)} aria-label="Вперёд"><ArrowRight size={20} /></button>
-          <h2>{title}</h2>
-        </div>
         <div className="calendar-view-switch">
           {([['month', 'Месяц'], ['week', 'Неделя'], ['agenda', 'Расписание']] as const).map(([value, label]) =>
             <button className={view === value ? 'active' : ''} onClick={() => setView(value)} key={value}>{label}</button>)}
         </div>
-      </section>
+        <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
+          {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
+        </button>
+      </div>
+    </header>
+
+    <div className="calendar-layout">
+      <aside className="calendar-sidebar">
+        {status?.connected && <button className="calendar-create" onClick={() => createEventAt(key(cursor))}><Plus size={21} /> Создать</button>}
+        <MiniCalendar cursor={cursor} selected={cursor} onSelect={setCursor} />
+        <div className="calendar-source">
+          <p>Мой календарь</p>
+          <span><i /> Google Calendar</span>
+        </div>
+        {status?.connected && <button className="calendar-disconnect" onClick={() => void disconnectGoogle()}><Unplug size={15} /> Отключить Google</button>}
+      </aside>
+
+      <main className="calendar-main">
 
       {!status?.connected && <section className="google-connect-card">
         <div className="google-mark">G</div>
@@ -214,7 +231,8 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
         {view === 'week' && <WeekView start={range.start} events={events} onCreate={createEventAt} onEdit={editEvent} onDelete={deleteEvent} />}
         {view === 'agenda' && <AgendaView events={events} onEdit={editEvent} onDelete={deleteEvent} />}
       </>}
-    </main>
+      </main>
+    </div>
 
     {editorOpen && <div className="calendar-modal" onMouseDown={(event) => event.target === event.currentTarget && setEditorOpen(false)}>
       <form className="event-editor" onSubmit={saveEvent}>
@@ -229,6 +247,20 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
       </form>
     </div>}
   </div>
+}
+
+function MiniCalendar({ cursor, selected, onSelect }: { cursor: Date; selected: Date; onSelect: (date: Date) => void }) {
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+  const offset = (first.getDay() + 6) % 7
+  const start = new Date(first); start.setDate(first.getDate() - offset)
+  const days = Array.from({ length: 42 }, (_, index) => { const day = new Date(start); day.setDate(start.getDate() + index); return day })
+  return <section className="mini-calendar">
+    <h3>{new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(cursor)}</h3>
+    <div className="mini-calendar-grid">
+      {weekDays.map((day) => <span key={day}>{day.slice(0, 1)}</span>)}
+      {days.map((day) => <button key={key(day)} className={`${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''} ${key(day) === key(selected) ? 'selected' : ''}`} onClick={() => onSelect(day)}>{day.getDate()}</button>)}
+    </div>
+  </section>
 }
 
 function MonthView({ cursor, events, onCreate, onEdit }: {
@@ -248,7 +280,7 @@ function MonthView({ cursor, events, onCreate, onEdit }: {
       return <button key={key(day)} className={`${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''}`}
         onClick={() => onCreate(key(day))}>
         <b>{day.getDate()}</b>
-        <div>{items.slice(0, 3).map((event) => <span key={event.id} role="button" tabIndex={0}
+        <div>{items.slice(0, 4).map((event) => <span key={event.id} role="button" tabIndex={0}
           onClick={(click) => { click.stopPropagation(); onEdit(event) }}
           onDoubleClick={(click) => click.stopPropagation()}
           onKeyDown={(keyboard) => { if (keyboard.key === 'Enter' || keyboard.key === ' ') { keyboard.preventDefault(); keyboard.stopPropagation(); onEdit(event) } }}>
@@ -256,7 +288,7 @@ function MonthView({ cursor, events, onCreate, onEdit }: {
           <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time>
           <em>{event.summary || 'Без названия'}</em>
         </span>)}
-          {items.length > 3 && <small>Ещё {items.length - 3}</small>}</div>
+          {items.length > 4 && <small>Ещё {items.length - 4}</small>}</div>
       </button>
     })}
   </section>

@@ -49,6 +49,12 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
       const end = new Date(start); end.setDate(end.getDate() + 7)
       return { start, end }
     }
+    if (view === 'month') {
+      const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
+      const start = startOfWeek(first)
+      const end = new Date(start); end.setDate(end.getDate() + 42)
+      return { start, end }
+    }
     const start = new Date(cursor.getFullYear(), cursor.getMonth(), 1)
     const end = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1)
     return { start, end }
@@ -277,19 +283,17 @@ function MonthView({ cursor, events, onCreate, onEdit }: {
     {weekDays.map((day) => <span className="full-weekday" key={day}>{day}</span>)}
     {days.map((day) => {
       const items = events.filter((event) => key(eventDate(event)) === key(day))
-      return <button key={key(day)} className={`${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''}`}
+      return <div key={key(day)} className={`month-day ${day.getMonth() !== cursor.getMonth() ? 'outside' : ''} ${key(day) === key(new Date()) ? 'today' : ''}`}
         onClick={() => onCreate(key(day))}>
-        <b>{day.getDate()}</b>
-        <div>{items.slice(0, 4).map((event) => <span key={event.id} role="button" tabIndex={0}
-          onClick={(click) => { click.stopPropagation(); onEdit(event) }}
-          onDoubleClick={(click) => click.stopPropagation()}
-          onKeyDown={(keyboard) => { if (keyboard.key === 'Enter' || keyboard.key === ' ') { keyboard.preventDefault(); keyboard.stopPropagation(); onEdit(event) } }}>
+        <button className="month-day-number" onClick={(click) => { click.stopPropagation(); onCreate(key(day)) }} aria-label={`Добавить событие ${day.getDate()} числа`}>{day.getDate()}</button>
+        <div className="month-events">{items.slice(0, 4).map((event) => <button className="month-event" key={event.id}
+          onClick={(click) => { click.stopPropagation(); onEdit(event) }}>
           <i />
           <time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time>
           <em>{event.summary || 'Без названия'}</em>
-        </span>)}
+        </button>)}
           {items.length > 4 && <small>Ещё {items.length - 4}</small>}</div>
-      </button>
+      </div>
     })}
   </section>
 }

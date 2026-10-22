@@ -1,71 +1,38 @@
 import {
-  ArrowLeft,
-  ArrowUpRight,
-  CalendarDays,
-  CircleDollarSign,
-  Clock3,
+  ChevronLeft,
   Download,
   Folder,
   FolderPlus,
   FilePlus2,
-  GraduationCap,
   Hash,
   History,
   KeyRound,
-  LogOut,
-  Mail,
-  Maximize2,
-  Minimize2,
   MoreHorizontal,
   Network,
-  Moon,
   NotebookPen,
   Plus,
   Pencil,
   ShieldCheck,
   Search,
   SlidersHorizontal,
-  Sparkles,
-  Sun,
   Trash2,
   X,
 } from 'lucide-react'
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import CalendarPage from './CalendarPage'
+import Shell from './Shell'
+import TodayPage from './TodayPage'
 const NoteEditor = lazy(() => import('./NoteEditor'))
 const NoteGraph = lazy(() => import('./NoteGraph'))
 
 type Theme = 'light' | 'dark'
-type CalendarEvent = { id: string; summary?: string; start: { date?: string; dateTime?: string }; end: { date?: string; dateTime?: string } }
 type Note = { id: number; text: string; createdAt: string; folderId: number | null }
 type NoteFolder = { id: number; name: string }
 type NoteRevision = { id: number; noteId: number; text: string; createdAt: string }
 type FolderDialog = { mode: 'create' | 'rename' | 'delete'; folder?: NoteFolder } | null
 type Passkey = { credentialId: string; label: string | null; created: string | null; lastUsed: string | null; transports: string; backupEligible: boolean; backupState: boolean }
-
-function greeting(hour: number) {
-  if (hour < 6) return 'Доброй ночи'
-  if (hour < 12) return 'Доброе утро'
-  if (hour < 18) return 'Добрый день'
-  return 'Добрый вечер'
-}
-
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat('ru-RU', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(date)
-}
-
-function dateKey(date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 function noteTitle(text: string) {
   return text.split('\n').map((line) => line.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, '').replace(/[*_`]/g, '') || 'Без названия'
@@ -83,22 +50,20 @@ function App() {
     if (saved) return saved
     return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
   })
-  const [events, setEvents] = useState<CalendarEvent[]>([])
-  const [eventsLoading, setEventsLoading] = useState(true)
-  const [eventsError, setEventsError] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
-  const [noteText, setNoteText] = useState('')
   const [notesLoading, setNotesLoading] = useState(true)
   const [notesError, setNotesError] = useState('')
-  const [notesOpen, setNotesOpen] = useState(false)
-  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null)
+  const path = window.location.pathname
+  const notesOpen = path.startsWith('/notes')
+  const [selectedNoteId, setSelectedNoteId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('note')) || null)
   const [editingNote, setEditingNote] = useState(false)
   const [editingNoteText, setEditingNoteText] = useState('')
   const [folders, setFolders] = useState<NoteFolder[]>([])
   const [activeFolderId, setActiveFolderId] = useState<number | null | 'all'>('all')
-  const [notesFullscreen, setNotesFullscreen] = useState(false)
   const [folderMenuId, setFolderMenuId] = useState<number | null>(null)
-  const [noteTabs, setNoteTabs] = useState<number[]>([])
+  const [noteTabs, setNoteTabs] = useState<number[]>(() => selectedNoteId ? [selectedNoteId] : [])
+  // на телефоне заметка открывается поверх списка
+  const [mobileReading, setMobileReading] = useState(() => selectedNoteId !== null)
   const [notesSearch, setNotesSearch] = useState('')
   const [graphOpen, setGraphOpen] = useState(false)
   const [localGraph, setLocalGraph] = useState(false)
@@ -140,19 +105,6 @@ function App() {
   useEffect(() => { fetch('/api/notes/folders').then((response) => response.ok ? response.json() : []).then((items) => setFolders(items as NoteFolder[])).catch(() => {}) }, [])
 
   useEffect(() => {
-    const start = new Date(now); start.setHours(0, 0, 0, 0)
-    const end = new Date(start); end.setDate(end.getDate() + 1)
-    const query = new URLSearchParams({ timeMin: start.toISOString(), timeMax: end.toISOString() })
-    fetch(`/api/calendar/events?${query}`)
-      .then((response) => {
-        if (!response.ok) throw new Error()
-        return response.json() as Promise<{ items?: CalendarEvent[] }>
-      })
-      .then((body) => { setEvents(body.items ?? []); setEventsError('') })
-      .catch(() => setEventsError('Не удалось загрузить расписание'))
-      .finally(() => setEventsLoading(false))
-  }, [dateKey(now)])
-  useEffect(() => {
     fetch('/api/notes')
       .then((response) => {
         if (!response.ok) throw new Error('Не удалось загрузить заметки')
@@ -166,13 +118,6 @@ function App() {
       .finally(() => setNotesLoading(false))
   }, [])
 
-  const time = useMemo(
-    () => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(now),
-    [now],
-  )
-
-  const todayEvents = [...events].sort((left, right) =>
-    new Date(left.start.dateTime ?? `${left.start.date}T00:00:00`).getTime() - new Date(right.start.dateTime ?? `${right.start.date}T00:00:00`).getTime())
   const selectedNote = notes.find((note) => note.id === selectedNoteId) ?? notes[0] ?? null
   const tags = [...new Set(notes.flatMap((note) => [...note.text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1])))].sort((a, b) => a.localeCompare(b, 'ru'))
   const visibleNotes = (activeFolderId === 'all' ? notes : notes.filter((note) => note.folderId === activeFolderId)).filter((note) => note.text.toLocaleLowerCase('ru').includes(notesSearch.toLocaleLowerCase('ru')) && (!activeTag || new RegExp(`(?:^|\\s)#${activeTag}(?:\\s|$)`, 'u').test(note.text)))
@@ -180,10 +125,6 @@ function App() {
   const selectedTags = selectedNote ? [...selectedNote.text.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((match) => match[1]) : []
   const outgoingLinks = selectedNote ? [...selectedNote.text.matchAll(/\[\[([^\]|#]+)/g)].map((match) => match[1].trim()) : []
 
-  function openNotes() {
-    setSelectedNoteId((current) => current ?? notes[0]?.id ?? null)
-    setNotesOpen(true)
-  }
   function startPanelResize(panel: 'sidebar' | 'index', event: ReactPointerEvent<HTMLButtonElement>) {
     event.preventDefault()
     const origin = event.clientX
@@ -211,7 +152,7 @@ function App() {
     window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler)
   }, [notesOpen, activeFolderId])
 
-  function selectNote(id: number) { setSelectedNoteId(id); setEditingNote(false); setGraphOpen(false); setNoteTabs((current) => current.includes(id) ? current : [...current, id]) }
+  function selectNote(id: number) { setMobileReading(true); setSelectedNoteId(id); setEditingNote(false); setGraphOpen(false); setNoteTabs((current) => current.includes(id) ? current : [...current, id]) }
   function startEditingNote(note: Note) { setEditingNoteText(note.text); setEditingNote(true) }
   function openFolderDialog(mode: 'create' | 'rename' | 'delete', folder?: NoteFolder) {
     setFolderMenuId(null)
@@ -314,23 +255,21 @@ function App() {
     return value ? decodeURIComponent(value) : ''
   }
 
-  async function addNote(event: React.FormEvent) {
-    event.preventDefault()
-    const text = noteText.trim()
-    if (!text) return
+  async function addQuickNote(text: string) {
     try {
       const response = await fetch('/api/notes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
-        body: JSON.stringify({ text, folderId: typeof activeFolderId === 'number' ? activeFolderId : null }),
+        body: JSON.stringify({ text, folderId: null }),
       })
       if (!response.ok) throw new Error('Не удалось сохранить заметку')
       const created = await response.json() as Note
       setNotes((current) => [created, ...current])
-      setNoteText('')
       setNotesError('')
+      return true
     } catch {
       setNotesError('Не удалось сохранить заметку')
+      return false
     }
   }
 
@@ -348,106 +287,18 @@ function App() {
     }
   }
 
-  if (window.location.pathname === '/calendar') {
-    return <CalendarPage theme={theme} setTheme={setTheme} />
+  const shell = { theme, onToggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'), onSignOut: () => void signOut(), noteCount: notes.length }
+
+  if (path === '/calendar') {
+    return <Shell active="calendar" fullBleed {...shell}><CalendarPage /></Shell>
   }
-  if (window.location.pathname === '/security') {
-    return <SecurityPage theme={theme} setTheme={setTheme} />
+  if (path === '/security') {
+    return <Shell active="security" {...shell}><SecurityPage /></Shell>
   }
-
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="На главную">
-          <span className="brand-mark"><Sparkles size={22} /></span>
-          <span>Мой дом</span>
-        </a>
-        <div className="topbar-actions">
-          <span className="status-pill"><i /> Всё работает</span>
-          <button className="icon-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему'}>
-            {theme === 'dark' ? <Sun size={21} /> : <Moon size={21} />}
-          </button>
-          <a className="icon-button" href="/security" aria-label="Безопасность и passkey"><KeyRound size={21} /></a>
-          <button className="icon-button" type="button" onClick={signOut} aria-label="Выйти"><LogOut size={20} /></button>
-          <span className="avatar">К</span>
-        </div>
-      </header>
-
-      <main>
-        <section className="welcome">
-          <div>
-            <p className="eyebrow">{formatDate(now)}</p>
-            <h1>{greeting(now.getHours())}, Кирилл</h1>
-            <p className="welcome-copy">Финансы, планы и записи — без лишних переходов.</p>
-          </div>
-          <div className="clock" aria-label={`Текущее время ${time}`}>
-            <span className="clock-top"><span className="clock-icon"><Clock3 size={19} /></span><small>Москва · сейчас</small></span>
-            <strong>{time}</strong>
-            <span className="clock-scale" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
-          </div>
-        </section>
-
-        <section aria-labelledby="services-title">
-          <div className="section-heading">
-            <div><p className="eyebrow">Приложения</p><h2 id="services-title">Сервисы</h2></div>
-          </div>
-          <div className="home-grid">
-            <a className="service-card available" href="https://fin.kirzhq.ru">
-              <span className="service-icon violet"><CircleDollarSign size={26} /></span>
-              <div className="card-copy"><h3>Финансы</h3><p>Расходы, доходы, долги и автомобиль</p></div>
-              <span className="card-action">Открыть сервис <ArrowUpRight size={18} /></span>
-            </a>
-
-            <article className="workspace-card calendar-card">
-            <div className="widget-heading">
-              <a className="calendar-open-link" href="/calendar"><span className="widget-icon blue"><CalendarDays size={21} /></span><div><p className="eyebrow">Планы</p><h2>Сегодня</h2></div></a>
-              <a className="today-calendar-link" href="/calendar">В календарь <ArrowUpRight size={17} /></a>
-            </div>
-            <div className="today-date"><strong>{now.getDate()}</strong><span>{new Intl.DateTimeFormat('ru-RU', { weekday: 'long', month: 'long' }).format(now)}</span></div>
-            <div className="today-events">
-              {eventsLoading && <p className="today-events-state">Загружаю расписание…</p>}
-              {eventsError && <p className="today-events-state error">{eventsError}</p>}
-              {!eventsLoading && !eventsError && !todayEvents.length && <p className="today-events-state">На сегодня событий нет</p>}
-              {todayEvents.map((item) => {
-                const allDay = !item.start.dateTime
-                const start = new Date(item.start.dateTime ?? `${item.start.date}T00:00:00`)
-                const end = new Date(item.end.dateTime ?? `${item.end.date}T00:00:00`)
-                return <a href="/calendar" className="today-event" key={item.id}><time>{allDay ? 'Весь день' : new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(start)}</time><i /><div><strong>{item.summary || 'Без названия'}</strong>{!allDay && <span>до {new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(end)}</span>}</div><ArrowUpRight size={18} /></a>
-              })}
-            </div>
-          </article>
-
-          <article className="workspace-card notes-card">
-            <div className="widget-heading">
-              <button className="notes-open" type="button" onClick={openNotes}><span className="widget-icon mint"><NotebookPen size={21} /></span><span><small className="eyebrow">Личное</small><strong>Заметки</strong></span></button>
-              <button className="item-count" type="button" onClick={openNotes} aria-label="Открыть сохранённые заметки">{notes.length}</button>
-            </div>
-            <form className="note-editor" onSubmit={addNote}>
-              <textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} placeholder="Запиши мысль, список покупок или важную информацию…" />
-              <button type="submit"><Plus size={18} /> Сохранить заметку</button>
-            </form>
-            {notesError && <p className="notes-error">{notesError}</p>}
-            <button className="browse-notes" type="button" onClick={openNotes}><span>{notesLoading ? 'Загружаю заметки…' : notes.length ? `Открыть сохранённые · ${notes.length}` : 'Сохранённых заметок пока нет'}</span><ArrowUpRight size={18} /></button>
-          </article>
-
-            <a className="service-card available mail-card" href="https://mail.kirzhq.ru">
-              <span className="service-icon coral"><Mail size={26} /></span>
-              <div className="card-copy"><h3>Почта</h3><p>Читать и отправлять письма с личного домена через Mail.ru.</p></div>
-              <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
-            </a>
-
-            <a className="service-card available learn-card" href="/learn/">
-              <span className="service-icon amber"><GraduationCap size={26} /></span>
-              <div className="card-copy"><h3>Учёба</h3><p>Карта изучения Java до backend-стажировки и мой прогресс</p></div>
-              <span className="card-action">Открыть карту <ArrowUpRight size={18} /></span>
-            </a>
-          </div>
-        </section>
-      </main>
-
-      {notesOpen && <div className={`notes-modal ${notesFullscreen ? 'fullscreen' : ''}`} onMouseDown={(event) => event.target === event.currentTarget && setNotesOpen(false)}>
-        <section className="notes-browser" role="dialog" aria-modal="true" aria-label="Сохранённые заметки" style={{ '--notes-sidebar': `${sidebarWidth}px`, '--notes-index': `${indexWidth}px` } as CSSProperties}>
+  if (notesOpen) {
+    return <Shell active="notes" fullBleed {...shell}>
+      <div className="notes-modal notes-embedded">
+        <section className={`notes-browser${mobileReading ? ' reading' : ''}`} aria-label="Заметки" style={{ '--notes-sidebar': `${sidebarWidth}px`, '--notes-index': `${indexWidth}px` } as CSSProperties}>
           <nav className="notes-sidebar">
             <header><span className="notes-app-icon"><NotebookPen size={20} /></span><strong>Заметки</strong></header>
             <div className="notes-tools"><button onClick={() => void createWorkspaceNote()} title="Новая заметка"><FilePlus2 size={18} /></button><button className={graphOpen ? 'active' : ''} onClick={() => setGraphOpen((current) => !current)} title="Граф"><Network size={18} /></button><button onClick={() => setCommandOpen(true)} title="Команды"><Search size={18} /></button><button onClick={() => void openHistory()} title="История"><History size={18} /></button><button className={propertiesOpen ? 'active' : ''} onClick={() => setPropertiesOpen((current) => !current)} title="Свойства"><SlidersHorizontal size={18} /></button></div>
@@ -458,14 +309,14 @@ function App() {
           </nav>
           <button className="panel-resizer sidebar-resizer" type="button" onPointerDown={(event) => startPanelResize('sidebar', event)} aria-label="Изменить ширину панели папок" />
           <aside className="notes-index">
-            <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div><button type="button" onClick={() => setNotesOpen(false)} className="mobile-close"><X size={19} /></button></header>
+            <header><div><small>{activeFolderId === 'all' ? 'Все страницы' : folders.find((folder) => folder.id === activeFolderId)?.name}</small><h2>{visibleNotes.length} заметок</h2></div></header>
             <label className="notes-search"><Search size={15} /><input value={notesSearch} onChange={(event) => setNotesSearch(event.target.value)} placeholder="Поиск" /></label>
             <div className="notes-list">{visibleNotes.length ? visibleNotes.map((note) => <button type="button" className={selectedNote?.id === note.id ? 'active' : ''} key={note.id} onClick={() => selectNote(note.id)}><strong>{noteTitle(note.text)}</strong><p>{note.text.replace(/[#*_`>|\[\]-]/g, '').replace(/\s+/g, ' ')}</p><time>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(note.createdAt))}</time></button>) : <p className="notes-empty">В этой папке пока пусто</p>}</div>
           </aside>
           <button className="panel-resizer index-resizer" type="button" onPointerDown={(event) => startPanelResize('index', event)} aria-label="Изменить ширину списка заметок" />
           <article className="note-reader">
             <div className="note-tabs">{noteTabs.map((id) => { const note = notes.find((item) => item.id === id); return note && <button className={selectedNoteId === id ? 'active' : ''} key={id} onClick={() => selectNote(id)}><span>{noteTitle(note.text)}</span><i onClick={(event) => { event.stopPropagation(); closeTab(id) }}><X size={13} /></i></button> })}<button className="tab-add" onClick={() => void createWorkspaceNote()}><Plus size={16} /></button></div>
-            <header><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" onClick={exportSelectedNote} title="Скачать Markdown"><Download size={19} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}<button type="button" onClick={() => setNotesFullscreen((current) => !current)}>{notesFullscreen ? <Minimize2 size={19} /> : <Maximize2 size={19} />}</button><button type="button" onClick={() => setNotesOpen(false)}><X size={21} /></button></div></header>
+            <header><button type="button" className="note-back" onClick={() => setMobileReading(false)} aria-label="К списку заметок"><ChevronLeft size={20} /></button><div className="note-meta"><strong>{selectedNote ? noteTitle(selectedNote.text) : 'Заметка'}</strong><time>{selectedNote ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(selectedNote.createdAt)) : ''}</time></div><div>{selectedNote && <select className="note-folder-select" value={selectedNote.folderId ?? ''} onChange={(event) => void moveNote(event.target.value)}><option value="">Без папки</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select>}{selectedNote && <button type="button" onClick={exportSelectedNote} title="Скачать Markdown"><Download size={19} /></button>}{selectedNote && <button type="button" className="delete" onClick={() => void deleteNote(selectedNote.id)}><Trash2 size={19} /></button>}</div></header>
             {graphOpen ? <><div className="graph-switch"><button className={!localGraph ? "active" : ""} onClick={() => setLocalGraph(false)}>Общий граф</button><button className={localGraph ? "active" : ""} onClick={() => setLocalGraph(true)}>Локальный</button></div><Suspense fallback={<div className="note-placeholder">Строю граф…</div>}><NoteGraph notes={notes} activeId={selectedNoteId} onOpen={selectNote} local={localGraph} /></Suspense></> : selectedNote ? editingNote ? <Suspense fallback={<div className="note-placeholder">Открываю редактор…</div>}><NoteEditor key={selectedNote.id} value={editingNoteText} onChange={setEditingNoteText} onCancel={() => setEditingNote(false)} onSave={(value) => void saveEditedNote(value)} onAutosave={(value) => void saveEditedNote(value, true)} /></Suspense> : <><div className="note-content markdown-preview editable-document" onClick={(event) => { const link = (event.target as HTMLElement).closest('a'); if (link?.getAttribute('href')?.startsWith('note://')) { event.preventDefault(); const target = decodeURIComponent(link.getAttribute('href')!.slice(7)); const note = notes.find((item) => noteTitle(item.text).toLocaleLowerCase('ru') === target.toLocaleLowerCase('ru')); if (note) selectNote(note.id); return } startEditingNote(selectedNote) }} dangerouslySetInnerHTML={markdown(selectedNote.text)} />{backlinks.length > 0 && <aside className="backlinks"><strong>Обратные ссылки</strong>{backlinks.map((note) => <button key={note.id} onClick={() => selectNote(note.id)}><Network size={14} />{noteTitle(note.text)}</button>)}</aside>}</> : <div className="note-placeholder"><NotebookPen size={38} /><p>Выбери заметку слева</p></div>}
           </article>
           {propertiesOpen && selectedNote && <aside className="note-properties">
@@ -482,14 +333,16 @@ function App() {
           {folderDialog.mode !== 'delete' && <input autoFocus value={folderNameDraft} onChange={(event) => setFolderNameDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); folderDialog.mode === 'create' ? void createFolder(folderNameDraft) : folderDialog.folder && void renameFolder(folderDialog.folder, folderNameDraft) } }} placeholder="Название папки" />}
           <footer><button onClick={() => setFolderDialog(null)}>Отмена</button><button className={folderDialog.mode === 'delete' ? 'danger' : 'primary'} disabled={folderDialog.mode !== 'delete' && !folderNameDraft.trim()} onClick={() => folderDialog.mode === 'delete' && folderDialog.folder ? void deleteFolder(folderDialog.folder) : folderDialog.mode === 'create' ? void createFolder(folderNameDraft) : folderDialog.folder && void renameFolder(folderDialog.folder, folderNameDraft)}>{folderDialog.mode === 'delete' ? 'Удалить' : folderDialog.mode === 'create' ? 'Создать' : 'Сохранить'}</button></footer>
         </section></div>}
-      </div>}
+      </div>
+    </Shell>
+  }
 
-      <footer className="site-footer"><span>home.kirzhq.ru</span><span>Личное пространство</span></footer>
-    </div>
-  )
+  return <Shell active="today" {...shell}>
+    <TodayPage now={now} notes={notes} notesLoading={notesLoading} notesError={notesError} onAddNote={addQuickNote} />
+  </Shell>
 }
 
-function SecurityPage({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+function SecurityPage() {
   const [username, setUsername] = useState('')
   const [passkeys, setPasskeys] = useState<Passkey[]>([])
   const [loading, setLoading] = useState(true)
@@ -542,13 +395,7 @@ function SecurityPage({ theme, setTheme }: { theme: Theme; setTheme: (theme: The
   }
 
   return <div className="security-shell">
-    <header className="security-topbar">
-      <a className="security-back" href="/"><ArrowLeft size={20} /> Мой дом</a>
-      <button className="icon-button" type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
-        {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-      </button>
-    </header>
-    <main className="security-main">
+    <div className="security-main">
       <div className="security-heading"><span><ShieldCheck size={27} /></span><div><p className="eyebrow">Учётная запись</p><h1>Безопасность</h1><p>Управление способами входа для всех сервисов kirzhq.ru.</p></div></div>
       {error && <p className="security-error">{error}</p>}
       <section className="security-account-card"><div><span>Имя пользователя</span><strong>{username || '—'}</strong></div><small>Используется для резервного входа по логину и паролю</small></section>
@@ -560,7 +407,7 @@ function SecurityPage({ theme, setTheme }: { theme: Theme; setTheme: (theme: The
           <div className="passkey-actions"><button onClick={() => void renamePasskey(passkey, index)} aria-label="Переименовать"><Pencil size={17} /></button><button className="danger" onClick={() => void deletePasskey(passkey, index)} aria-label="Удалить"><Trash2 size={17} /></button></div>
         </article>)}</div>}
       </section>
-    </main>
+    </div>
   </div>
 }
 

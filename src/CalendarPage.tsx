@@ -1,7 +1,6 @@
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronLeft, Moon, Plus, RefreshCw, Sun, Trash2, Unplug, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, Trash2, Unplug, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
-type Theme = 'light' | 'dark'
 type View = 'month' | 'week' | 'agenda'
 type Status = { configured: boolean; connected: boolean }
 type GoogleEvent = {
@@ -32,7 +31,7 @@ function eventDate(event: GoogleEvent) {
   return new Date(event.start.dateTime ?? `${event.start.date}T00:00:00`)
 }
 
-export default function CalendarPage({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme) => void }) {
+export default function CalendarPage() {
   const [view, setView] = useState<View>(() => (localStorage.getItem('calendar-view') as View) || 'month')
   const [cursor, setCursor] = useState(() => new Date())
   const [status, setStatus] = useState<Status | null>(null)
@@ -186,13 +185,12 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
   return <div className="calendar-page">
     <header className="calendar-topbar">
       <div className="calendar-brand">
-        <a href="/" className="calendar-back" aria-label="Вернуться домой"><ArrowLeft size={19} /></a>
-        <div><span><CalendarDays size={22} /></span><div><h1>Календарь</h1></div></div>
+        <div><div><h1>Календарь</h1></div></div>
       </div>
       <div className="calendar-header-navigation date-navigation">
         <button onClick={() => setCursor(new Date())}>Сегодня</button>
         <button onClick={() => move(-1)} aria-label="Назад"><ChevronLeft size={19} /></button>
-        <button onClick={() => move(1)} aria-label="Вперёд"><ArrowRight size={19} /></button>
+        <button onClick={() => move(1)} aria-label="Вперёд"><ChevronRight size={19} /></button>
         <h2>{title}</h2>
       </div>
       <div className="calendar-page-actions">
@@ -200,9 +198,6 @@ export default function CalendarPage({ theme, setTheme }: { theme: Theme; setThe
           {([['month', 'Месяц'], ['week', 'Неделя'], ['agenda', 'Расписание']] as const).map(([value, label]) =>
             <button className={view === value ? 'active' : ''} onClick={() => setView(value)} key={value}>{label}</button>)}
         </div>
-        <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Сменить тему">
-          {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
       </div>
     </header>
 

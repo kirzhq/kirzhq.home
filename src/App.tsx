@@ -8,6 +8,7 @@ import {
   Folder,
   FolderPlus,
   FilePlus2,
+  GraduationCap,
   Hash,
   History,
   KeyRound,
@@ -434,6 +435,12 @@ function App() {
               <span className="service-icon coral"><Mail size={26} /></span>
               <div className="card-copy"><h3>Почта</h3><p>Читать и отправлять письма с личного домена через Mail.ru.</p></div>
               <span className="card-action">Открыть почту <ArrowUpRight size={18} /></span>
+            </a>
+
+            <a className="service-card available learn-card" href="/learn/">
+              <span className="service-icon amber"><GraduationCap size={26} /></span>
+              <div className="card-copy"><h3>Учёба</h3><p>Карта изучения Java до backend-стажировки и мой прогресс</p></div>
+              <span className="card-action">Открыть карту <ArrowUpRight size={18} /></span>
             </a>
           </div>
         </section>

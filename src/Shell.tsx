@@ -30,7 +30,7 @@ export default function Shell({ active, theme, onToggleTheme, onSignOut, noteCou
 
   return <div className="sh-app">
     <aside className="sh-side" aria-label="Разделы">
-      <a className="sh-brand" href="/"><span className="sh-mark" aria-hidden="true"><svg viewBox="0 0 64 64" width="18" height="18"><path d="M15 29.5 32 16l17 13.5V47a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" /><path d="M27.5 50V39.5h9V50" fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" /></svg></span>Мой дом</a>
+      <a className="sh-brand" href="/"><span className="sh-mark">МД</span>Мой дом</a>
       <nav className="sh-nav" aria-label="Основное">
         {main.map((item) => <a key={item.id} href={item.href} aria-current={active === item.id ? 'page' : undefined}>
           {item.icon}{item.label}{item.id === 'notes' && noteCount ? <span className="sh-count">{noteCount}</span> : null}

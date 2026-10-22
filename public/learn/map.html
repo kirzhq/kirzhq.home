@@ -6,10 +6,17 @@
 <title>Карта Java backend</title>
 <link rel="icon" href="/home-favicon.svg" type="image/svg+xml">
 <script>
+  // карта открывается внутри оболочки «Моего дома»; прямой заход перекидываем туда же
+  if (window.self === window.top) location.replace('/learn/' + location.hash);
+  else document.documentElement.classList.add('embed');
   try {
     const saved = localStorage.getItem('home-theme');
     if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
   } catch (e) {}
+  // тема переключается в боковом меню оболочки
+  addEventListener('storage', (event) => {
+    if (event.key === 'home-theme' && (event.newValue === 'light' || event.newValue === 'dark')) document.documentElement.dataset.theme = event.newValue;
+  });
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,6 +74,11 @@ button { font: inherit; color: inherit; }
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 .top { padding-block: 20px 8px; display: grid; gap: 18px; max-width: 1200px; margin: 0 auto; }
+.embed .back { display: none; }
+.embed .top { padding-block: 26px 8px; }
+.embed h1 { font-size: clamp(24px, 3vw, 32px); }
+.embed .top { max-width: 1120px; }
+@media (min-width: 861px) { .embed .wrap { padding-left: 28px; padding-right: 28px; } }
 .back { justify-self: start; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; }
 .back:hover { color: var(--fg); }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -85,9 +97,9 @@ h1 {
 .summary { display: grid; gap: 8px; }
 .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--soft); }
 .bar span { display: block; height: 100%; transition: width .3s; }
-.bar .b-self { background: var(--fg); }
-.bar .b-hint { background: color-mix(in oklab, var(--fg) 55%, var(--bg)); }
-.bar .b-seen { background: color-mix(in oklab, var(--fg) 25%, var(--bg)); }
+.bar .b-self { background: var(--accent); }
+.bar .b-hint { background: color-mix(in oklab, var(--accent) 55%, var(--bg)); }
+.bar .b-seen { background: color-mix(in oklab, var(--accent) 25%, var(--bg)); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; align-items: center; }
 .legend .item { display: inline-flex; align-items: center; gap: 6px; }
 .legend b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -99,8 +111,8 @@ h1 {
   border: 2px solid color-mix(in oklab, var(--muted) 60%, transparent);
 }
 .st[data-s="seen"] { border-style: dashed; border-color: var(--muted); }
-.st[data-s="hint"] { border-color: var(--fg); background: linear-gradient(90deg, var(--fg) 50%, transparent 50%); }
-.st[data-s="self"] { border-color: var(--fg); background: var(--fg); }
+.st[data-s="hint"] { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+.st[data-s="self"] { border-color: var(--accent); background: var(--accent); }
 
 .tag {
   font-family: var(--f-mono); font-size: 10.5px; font-weight: 600; letter-spacing: .04em;

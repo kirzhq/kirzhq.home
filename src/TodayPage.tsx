@@ -5,6 +5,7 @@ type CalendarEvent = { id: string; summary?: string; start: { date?: string; dat
 type Note = { id: number; text: string; createdAt: string; folderId: number | null }
 type Stage = { k: string; n: string; title: string; dur: string }
 type Topic = [id: string, title: string, tag: string, deps: string, desc: string, check: string]
+type FinanceSummary = { month: string; expenses: number; income: number; operations: number }
 type Learn = { stages: Stage[]; topics: Topic[]; progress: Record<string, string>; current: string | null }
 
 const RANK: Record<string, number> = { seen: 1, hint: 2, self: 3 }
@@ -39,6 +40,10 @@ function kindOf(summary = '') {
   }
 }
 
+const rub = (value: number | string) => new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(Number(value))
+const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре']
+const monthIn = (month: string) => MONTHS_IN[Number(month.slice(5, 7)) - 1] ?? 'этом месяце'
+
 function noteTitle(text: string) {
   return text.split('\n').map((line) => line.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, '').replace(/[*_`]/g, '') || 'Без названия'
 }
@@ -54,6 +59,7 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
   const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [learn, setLearn] = useState<Learn | null>(null)
   const [draft, setDraft] = useState('')
+  const [finance, setFinance] = useState<FinanceSummary | null>(null)
   const dayKey = now.toDateString()
 
   useEffect(() => {
@@ -72,6 +78,13 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
       fetch('/api/learn').then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ progress: Record<string, string>; current: string | null }> }),
     ]).then(([roadmap, state]) => setLearn({ ...roadmap, ...state })).catch(() => setLearn(null))
   }, [])
+
+  useEffect(() => {
+    fetch('/api/finance/summary')
+      .then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<FinanceSummary> })
+      .then(setFinance)
+      .catch(() => setFinance(null))
+  }, [dayKey])
 
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1)
   const today = events.filter((event) => sameDay(startOf(event), now))
@@ -105,7 +118,10 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
           </details>}
         </section>
         <div className="td-services">
-          <a className="td-service" href="https://fin.kirzhq.ru" data-tone="fin"><span className="td-service-top"><Wallet size={18} />Финансы<ArrowUpRight size={15} /></span><span className="td-service-sub">Расходы, доходы, долги и автомобиль</span></a>
+          <a className="td-service" href="https://fin.kirzhq.ru" data-tone="fin"><span className="td-service-top"><Wallet size={18} />Финансы<ArrowUpRight size={15} /></span>{finance && finance.operations === 0 ? <span className="td-service-sub">В {monthIn(finance.month)} операций нет</span> : finance ? <>
+            <span className="td-service-big">−{rub(finance.expenses)}</span>
+            <span className="td-service-sub">расходы в {monthIn(finance.month)}{Number(finance.income) > 0 && ` · доходы +${rub(finance.income)}`}</span>
+          </> : <span className="td-service-sub">Расходы, доходы, долги и автомобиль</span>}</a>
           <a className="td-service" href="https://mail.kirzhq.ru" data-tone="mail"><span className="td-service-top"><Mail size={18} />Почта<ArrowUpRight size={15} /></span><span className="td-service-sub">Письма на личном домене через Mail.ru</span></a>
         </div>
       </div>

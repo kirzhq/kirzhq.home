@@ -81,6 +81,10 @@ function App() {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('home-theme', theme)
   }, [theme])
+  useEffect(() => {
+    const section = path.startsWith('/learn') ? 'Учёба' : path === '/calendar' ? 'Календарь' : path === '/security' ? 'Безопасность' : notesOpen ? 'Заметки' : 'Сегодня'
+    document.title = `${section} · Мой дом`
+  }, [path, notesOpen])
   useEffect(() => { localStorage.setItem('notes-sidebar-width', String(sidebarWidth)) }, [sidebarWidth])
   useEffect(() => { localStorage.setItem('notes-index-width', String(indexWidth)) }, [indexWidth])
   useEffect(() => {
@@ -289,6 +293,11 @@ function App() {
 
   const shell = { theme, onToggleTheme: () => setTheme(theme === 'dark' ? 'light' : 'dark'), onSignOut: () => void signOut(), noteCount: notes.length }
 
+  if (path.startsWith('/learn')) {
+    return <Shell active="learn" fullBleed {...shell}>
+      <iframe className="learn-frame" src={`/learn/map.html${window.location.hash}`} title="Карта Java backend" />
+    </Shell>
+  }
   if (path === '/calendar') {
     return <Shell active="calendar" fullBleed {...shell}><CalendarPage /></Shell>
   }

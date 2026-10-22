@@ -30,6 +30,9 @@ function csrf() {
 function eventDate(event: GoogleEvent) {
   return new Date(event.start.dateTime ?? `${event.start.date}T00:00:00`)
 }
+function cleanDescription(description = '') {
+  return description.replace(/ГУАП/gi, '').replace(/[ \t]{2,}/g, ' ').trim()
+}
 
 export default function CalendarPage() {
   const [view, setView] = useState<View>(() => (localStorage.getItem('calendar-view') as View) || 'month')
@@ -137,7 +140,7 @@ export default function CalendarPage() {
     setEditingId(event.id)
     setForm({
       summary: event.summary ?? '',
-      description: event.description ?? '',
+      description: cleanDescription(event.description),
       date: key(start),
       startTime: event.start.dateTime ? `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}` : '09:00',
       endTime: event.end.dateTime ? `${String(end.getHours()).padStart(2, '0')}:${String(end.getMinutes()).padStart(2, '0')}` : '10:00',
@@ -337,5 +340,5 @@ function WeekView({ start, events, onCreate, onEdit, onDelete }: {
 }
 
 function AgendaView({ events, onEdit, onDelete }: { events: GoogleEvent[]; onEdit: (event: GoogleEvent) => void; onDelete: (id: string) => void }) {
-  return <section className="agenda-calendar">{events.length ? events.map((event) => <article key={event.id} onClick={() => onEdit(event)}><div className="agenda-date"><b>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric' }).format(eventDate(event))}</b><span>{new Intl.DateTimeFormat('ru-RU', { month: 'short', weekday: 'short' }).format(eventDate(event))}</span></div><i /><div><time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time><h3>{event.summary || 'Без названия'}</h3><p>{event.description}</p></div><button onClick={(click) => { click.stopPropagation(); void onDelete(event.id) }}><Trash2 size={16} /></button></article>) : <div className="agenda-empty">В этом периоде событий нет</div>}</section>
+  return <section className="agenda-calendar">{events.length ? events.map((event) => <article key={event.id} onClick={() => onEdit(event)}><div className="agenda-date"><b>{new Intl.DateTimeFormat('ru-RU', { day: 'numeric' }).format(eventDate(event))}</b><span>{new Intl.DateTimeFormat('ru-RU', { month: 'short', weekday: 'short' }).format(eventDate(event))}</span></div><i /><div><time>{event.start.dateTime ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(eventDate(event)) : 'Весь день'}</time><h3>{event.summary || 'Без названия'}</h3><p>{cleanDescription(event.description)}</p></div><button onClick={(click) => { click.stopPropagation(); void onDelete(event.id) }}><Trash2 size={16} /></button></article>) : <div className="agenda-empty">В этом периоде событий нет</div>}</section>
 }

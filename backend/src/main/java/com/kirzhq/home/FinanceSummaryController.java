@@ -32,6 +32,7 @@ public class FinanceSummaryController {
                     count(*) as operations
                 from transactions
                 where transaction_date >= ? and transaction_date < ?
+                  and excluded_from_totals = false
                 """, (result, row) -> new Summary(
                         month.toString(),
                         result.getBigDecimal("expenses"),

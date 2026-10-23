@@ -53,7 +53,8 @@ function App() {
   const [notes, setNotes] = useState<Note[]>([])
   const [notesLoading, setNotesLoading] = useState(true)
   const [notesError, setNotesError] = useState('')
-  const path = window.location.pathname
+  const [route, setRoute] = useState(() => ({ path: window.location.pathname, search: window.location.search }))
+  const path = route.path
   const notesOpen = path.startsWith('/notes')
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('note')) || null)
   const [editingNote, setEditingNote] = useState(false)
@@ -85,6 +86,33 @@ function App() {
     const section = path.startsWith('/learn') ? 'Учёба' : path === '/calendar' ? 'Календарь' : path === '/security' ? 'Безопасность' : notesOpen ? 'Заметки' : 'Сегодня'
     document.title = `${section} · Мой дом`
   }, [path, notesOpen])
+  // разделы переключаются без перезагрузки: данные и скрипты остаются в памяти
+  useEffect(() => {
+    const isAppRoute = (url: URL) => url.origin === window.location.origin && !url.pathname.startsWith('/learn/map')
+      && (['/', '/calendar', '/security'].includes(url.pathname) || url.pathname.startsWith('/notes') || url.pathname.startsWith('/learn'))
+    const open = (url: URL) => {
+      const note = Number(url.searchParams.get('note'))
+      if (url.pathname.startsWith('/notes') && note) {
+        setSelectedNoteId(note); setNoteTabs((current) => current.includes(note) ? current : [...current, note]); setMobileReading(true)
+      }
+      setRoute({ path: url.pathname, search: url.search })
+    }
+    const click = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      const link = (event.target as HTMLElement).closest('a')
+      if (!link || link.target || link.hasAttribute('download')) return
+      const url = new URL(link.href, window.location.href)
+      if (!isAppRoute(url)) return
+      event.preventDefault()
+      if (url.href !== window.location.href) window.history.pushState(null, '', url.href)
+      open(url)
+      window.scrollTo(0, 0)
+    }
+    const pop = () => open(new URL(window.location.href))
+    document.addEventListener('click', click)
+    window.addEventListener('popstate', pop)
+    return () => { document.removeEventListener('click', click); window.removeEventListener('popstate', pop) }
+  }, [])
   useEffect(() => { localStorage.setItem('notes-sidebar-width', String(sidebarWidth)) }, [sidebarWidth])
   useEffect(() => { localStorage.setItem('notes-index-width', String(indexWidth)) }, [indexWidth])
   useEffect(() => {

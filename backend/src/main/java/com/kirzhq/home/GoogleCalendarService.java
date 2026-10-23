@@ -29,6 +29,9 @@ public class GoogleCalendarService {
     private final JdbcOperations jdbc;
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newHttpClient();
+    // события за период живут минуту: главная и календарь не ходят в Google на каждое открытие
+    private static final java.time.Duration EVENTS_TTL = java.time.Duration.ofSeconds(60);
+    private final java.util.Map<String, CachedEvents> eventsCache = new java.util.concurrent.ConcurrentHashMap<>();
     private final String clientId;
     private final String clientSecret;
     private final String redirectUri;
@@ -75,6 +78,7 @@ public class GoogleCalendarService {
     }
 
     void exchangeCode(String code) {
+        eventsCache.clear();
         JsonNode response = tokenRequest(Map.of(
                 "code", code, "client_id", clientId, "client_secret", clientSecret,
                 "redirect_uri", redirectUri, "grant_type", "authorization_code"));
@@ -83,13 +87,19 @@ public class GoogleCalendarService {
     }
 
     JsonNode listEvents(String timeMin, String timeMax) {
-        return googleRequest("GET", EVENTS_URL + "?singleEvents=true&orderBy=startTime&maxResults=2500"
+        String key = timeMin + "|" + timeMax;
+        CachedEvents cached = eventsCache.get(key);
+        if (cached != null && cached.expiresAt().isAfter(Instant.now())) return cached.events();
+        JsonNode events = googleRequest("GET", EVENTS_URL + "?singleEvents=true&orderBy=startTime&maxResults=2500"
                 + "&timeMin=" + encode(timeMin) + "&timeMax=" + encode(timeMax), null);
+        if (eventsCache.size() > 200) eventsCache.clear();
+        eventsCache.put(key, new CachedEvents(events, Instant.now().plus(EVENTS_TTL)));
+        return events;
     }
-    JsonNode createEvent(JsonNode event) { return googleRequest("POST", EVENTS_URL, event); }
-    JsonNode updateEvent(String id, JsonNode event) { return googleRequest("PUT", EVENTS_URL + "/" + encode(id), event); }
-    void deleteEvent(String id) { googleRequest("DELETE", EVENTS_URL + "/" + encode(id), null); }
-    void disconnect() { jdbc.update("delete from home_google_calendar_token where id = 1"); }
+    JsonNode createEvent(JsonNode event) { eventsCache.clear(); return googleRequest("POST", EVENTS_URL, event); }
+    JsonNode updateEvent(String id, JsonNode event) { eventsCache.clear(); return googleRequest("PUT", EVENTS_URL + "/" + encode(id), event); }
+    void deleteEvent(String id) { eventsCache.clear(); googleRequest("DELETE", EVENTS_URL + "/" + encode(id), null); }
+    void disconnect() { eventsCache.clear(); jdbc.update("delete from home_google_calendar_token where id = 1"); }
 
     private JsonNode googleRequest(String method, String url, JsonNode body) {
         try {
@@ -172,4 +182,6 @@ public class GoogleCalendarService {
     }
     private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
     private record Token(String accessToken, String refreshToken, Instant expiresAt) {}
+
+    private record CachedEvents(JsonNode events, Instant expiresAt) {}
 }

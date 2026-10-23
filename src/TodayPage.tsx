@@ -48,6 +48,9 @@ function noteTitle(text: string) {
   return text.split('\n').map((line) => line.trim()).find(Boolean)?.replace(/^#{1,6}\s+/, '').replace(/[*_`]/g, '') || 'Без названия'
 }
 
+// последние ответы держим в памяти: при возврате на главную всё видно сразу, а свежие данные догружаются
+const memo: { events?: CalendarEvent[]; learn?: Learn; finance?: FinanceSummary } = {}
+
 export default function TodayPage({ now, notes, notesLoading, notesError, onAddNote }: {
   now: Date
   notes: Note[]
@@ -55,11 +58,11 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
   notesError: string
   onAddNote: (text: string) => Promise<boolean>
 }) {
-  const [events, setEvents] = useState<CalendarEvent[]>([])
-  const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [learn, setLearn] = useState<Learn | null>(null)
+  const [events, setEvents] = useState<CalendarEvent[]>(() => memo.events ?? [])
+  const [eventsState, setEventsState] = useState<'loading' | 'ready' | 'error'>(() => memo.events ? 'ready' : 'loading')
+  const [learn, setLearn] = useState<Learn | null>(() => memo.learn ?? null)
   const [draft, setDraft] = useState('')
-  const [finance, setFinance] = useState<FinanceSummary | null>(null)
+  const [finance, setFinance] = useState<FinanceSummary | null>(() => memo.finance ?? null)
   const dayKey = now.toDateString()
 
   useEffect(() => {
@@ -68,22 +71,22 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
     const query = new URLSearchParams({ timeMin: start.toISOString(), timeMax: end.toISOString() })
     fetch(`/api/calendar/events?${query}`)
       .then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ items?: CalendarEvent[] }> })
-      .then((body) => { setEvents((body.items ?? []).sort((a, b) => startOf(a).getTime() - startOf(b).getTime())); setEventsState('ready') })
-      .catch(() => setEventsState('error'))
+      .then((body) => { const items = (body.items ?? []).sort((a, b) => startOf(a).getTime() - startOf(b).getTime()); memo.events = items; setEvents(items); setEventsState('ready') })
+      .catch(() => { if (!memo.events) setEventsState('error') })
   }, [dayKey])
 
   useEffect(() => {
     Promise.all([
       fetch('/learn/roadmap.json').then((response) => response.json() as Promise<{ stages: Stage[]; topics: Topic[] }>),
       fetch('/api/learn').then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ progress: Record<string, string>; current: string | null }> }),
-    ]).then(([roadmap, state]) => setLearn({ ...roadmap, ...state })).catch(() => setLearn(null))
+    ]).then(([roadmap, state]) => { memo.learn = { ...roadmap, ...state }; setLearn(memo.learn) }).catch(() => {})
   }, [])
 
   useEffect(() => {
     fetch('/api/finance/summary')
       .then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<FinanceSummary> })
-      .then(setFinance)
-      .catch(() => setFinance(null))
+      .then((summary) => { memo.finance = summary; setFinance(summary) })
+      .catch(() => {})
   }, [dayKey])
 
   const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1)

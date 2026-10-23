@@ -56,7 +56,7 @@ export default function Shell({ active, theme, onToggleTheme, onSignOut, noteCou
       <section className="sh-sheet" role="dialog" aria-modal="true" aria-label="Ещё">
         <header><strong>Ещё</strong><button type="button" onClick={() => setMoreOpen(false)} aria-label="Закрыть"><X size={19} /></button></header>
         {services.map((item) => <a key={item.href} href={item.href}>{item.icon}{item.label}<ArrowUpRight className="sh-ext" size={15} /></a>)}
-        <a href="/security"><ShieldCheck size={19} />Безопасность</a>
+        <a href="/security" onClick={() => setMoreOpen(false)}><ShieldCheck size={19} />Безопасность</a>
         <button type="button" onClick={() => { onToggleTheme(); setMoreOpen(false) }}>{themeIcon}{themeLabel}</button>
         <button type="button" onClick={onSignOut}><LogOut size={19} />Выйти</button>
       </section>

@@ -9,7 +9,8 @@ type FinanceSummary = { month: string; expenses: number; income: number; operati
 type Learn = { stages: Stage[]; topics: Topic[]; progress: Record<string, string>; current: string | null }
 
 const RANK: Record<string, number> = { seen: 1, hint: 2, self: 3 }
-const MAIN_STAGES = ['b', 'o', 'c', 'd', 'w', 'p']
+// маршрут, к которому относится текущая тема; параллельные этапы (алгоритмы) не считаются «следующим этапом»
+const PARALLEL_STAGES = ['a']
 
 function greeting(hour: number) {
   if (hour < 6) return 'Доброй ночи'
@@ -77,9 +78,12 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
 
   useEffect(() => {
     Promise.all([
-      fetch('/learn/roadmap.json').then((response) => response.json() as Promise<{ stages: Stage[]; topics: Topic[] }>),
+      Promise.all(['/learn/roadmap-pm.json', '/learn/roadmap.json'].map((url) => fetch(url).then((response) => response.json() as Promise<{ stages: Stage[]; topics: Topic[] }>))),
       fetch('/api/learn').then((response) => { if (!response.ok) throw new Error(); return response.json() as Promise<{ progress: Record<string, string>; current: string | null }> }),
-    ]).then(([roadmap, state]) => { memo.learn = { ...roadmap, ...state }; setLearn(memo.learn) }).catch(() => {})
+    ]).then(([[pm, java], state]) => {
+      const roadmap = java.stages.some((stage) => stage.k === state.current?.[0]) ? java : pm
+      memo.learn = { ...roadmap, ...state }; setLearn(memo.learn)
+    }).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -184,19 +188,20 @@ function LearnPanel({ learn }: { learn: Learn | null }) {
     const topics = learn.topics.map(([id, title, tag, deps]) => ({ id, title, tag, deps: deps ? deps.split(' ') : [], stage: id[0] }))
     const byId = Object.fromEntries(topics.map((topic) => [topic.id, topic]))
     const current = learn.current && byId[learn.current] ? byId[learn.current] : null
-    const frontier = MAIN_STAGES.find((stage) => topics.some((topic) => topic.stage === stage && topic.tag !== 'o' && status(topic.id) !== 'self')) ?? 'p'
-    const allowed = new Set([...MAIN_STAGES.slice(0, MAIN_STAGES.indexOf(frontier) + 1), 'a'])
+    const main = learn.stages.map((stage) => stage.k).filter((key) => !PARALLEL_STAGES.includes(key))
+    const frontier = main.find((stage) => topics.some((topic) => topic.stage === stage && topic.tag !== 'o' && status(topic.id) !== 'self')) ?? main[main.length - 1]
+    const allowed = new Set([...main.slice(0, main.indexOf(frontier) + 1), ...PARALLEL_STAGES])
     const available = topics.filter((topic) => allowed.has(topic.stage) && topic.tag !== 'o' && status(topic.id) !== 'self'
       && topic.deps.every((dep) => (RANK[status(dep)] ?? 0) >= 2) && topic.id !== current?.id)
     const stageKey = frontier
     const stageTopics = topics.filter((topic) => topic.stage === stageKey)
     const count = (value: string) => stageTopics.filter((topic) => status(topic.id) === value).length
     const stage = learn.stages.find((item) => item.k === stageKey)
-    return { current, available: available.slice(0, current ? 4 : 5), stage, total: stageTopics.length, self: count('self'), hint: count('hint'), seen: count('seen') }
+    return { current, available: available.slice(0, current ? 4 : 5), stage, stages: main.length, total: stageTopics.length, self: count('self'), hint: count('hint'), seen: count('seen') }
   }, [learn])
 
   return <section className="td-panel td-learn" aria-labelledby="td-learn">
-    <div className="td-panel-head"><h2 id="td-learn"><GraduationCap size={18} />Учёба</h2>{view?.stage && <span className="td-meta">этап {view.stage.n} из 6</span>}</div>
+    <div className="td-panel-head"><h2 id="td-learn"><GraduationCap size={18} />Учёба</h2>{view?.stage && <span className="td-meta">этап {view.stage.n} из {view.stages}</span>}</div>
     {!view ? <p className="td-empty">Загружаю карту…</p> : <>
       {view.current && <div><p className="td-meta">Сейчас разбираем</p><p className="td-topic">{view.current.title}</p></div>}
       {view.stage && <>

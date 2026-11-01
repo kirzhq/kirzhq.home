@@ -33,6 +33,8 @@
   --accent: #C9581B;
   --s-b: #B07A00; --s-o: #2E6BD6; --s-c: #0E8C7B; --s-d: #7C4BD0;
   --s-w: #CF4333; --s-p: #3A7A2C; --s-a: #B83C7A;
+  --s-g: #B07A00; --s-m: #2E6BD6; --s-q: #0E8C7B; --s-t: #7C4BD0;
+  --s-r: #CF4333; --s-k: #3A7A2C; --s-f: #B83C7A;
   --shadow: 0 1px 2px rgba(20,25,34,.06), 0 8px 24px rgba(20,25,34,.08);
   --f-display: "Unbounded", "Onest", system-ui, sans-serif;
   --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -44,6 +46,8 @@
     --line: #2A2F33; --soft: #1E2225; --accent: #F08A4B;
     --s-b: #E3A81F; --s-o: #6B98F2; --s-c: #2DB8A3; --s-d: #A882EE;
     --s-w: #F07161; --s-p: #72B861; --s-a: #E46BA8;
+    --s-g: #E3A81F; --s-m: #6B98F2; --s-q: #2DB8A3; --s-t: #A882EE;
+    --s-r: #F07161; --s-k: #72B861; --s-f: #E46BA8;
     --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
     color-scheme: dark;
   }
@@ -53,6 +57,8 @@
   --line: #2A2F33; --soft: #1E2225; --accent: #F08A4B;
   --s-b: #E3A81F; --s-o: #6B98F2; --s-c: #2DB8A3; --s-d: #A882EE;
   --s-w: #F07161; --s-p: #72B861; --s-a: #E46BA8;
+    --s-g: #E3A81F; --s-m: #6B98F2; --s-q: #2DB8A3; --s-t: #A882EE;
+    --s-r: #F07161; --s-k: #72B861; --s-f: #E46BA8;
   --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
   color-scheme: dark;
 }
@@ -79,6 +85,7 @@ button { font: inherit; color: inherit; }
 .embed h1 { font-size: clamp(24px, 3vw, 32px); }
 .embed .top { max-width: 1120px; }
 @media (min-width: 861px) { .embed .wrap { padding-left: 28px; padding-right: 28px; } }
+.tracks { margin-bottom: 14px; }
 .back { justify-self: start; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; }
 .back:hover { color: var(--fg); }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -247,8 +254,12 @@ h1 {
     <a class="back" href="/">← Мой дом</a>
     <div class="title-row">
       <div>
-        <h1>Карта Java backend</h1>
-        <p class="sub">Маршрут до оплачиваемой стажировки · ориентир весна 2027 · нажмите на тему, чтобы увидеть, что нужно знать до неё и как себя проверить</p>
+        <div class="toggle tracks" role="group" aria-label="Маршрут">
+          <button type="button" data-track="pm">Продакт · Авито</button>
+          <button type="button" data-track="java">Java backend</button>
+        </div>
+        <h1 id="mapTitle">Карта Java backend</h1>
+        <p class="sub" id="mapSub">Маршрут до оплачиваемой стажировки · ориентир весна 2027 · нажмите на тему, чтобы увидеть, что нужно знать до неё и как себя проверить</p>
       </div>
       <div class="toggle" role="group" aria-label="Вид">
         <button type="button" id="vMap" aria-pressed="true">Схема</button>
@@ -274,7 +285,28 @@ h1 {
 
 <script type="module">
 // темы и этапы лежат в roadmap.json — его же читает главная «Моего дома»
-const DATA = await fetch('roadmap.json', {cache: 'no-cache'}).then(r => r.json());
+// два маршрута: продакт (основная цель) и Java (на паузе); маршрут темы из адреса выбирается по букве её этапа
+const TRACKS = {
+  pm: {file: 'roadmap-pm.json', keys: 'gmqtrkf', parallel: [], title: 'Карта продакта',
+       sub: 'Маршрут до продуктовой стажировки Авито · подача в январе–феврале 2027 · нажмите на тему, чтобы увидеть, что нужно знать до неё и как себя проверить'},
+  java: {file: 'roadmap.json', keys: 'bocdwpa', parallel: ['a'], title: 'Карта Java backend',
+         sub: 'Маршрут до Java backend стажировки · на паузе · нажмите на тему, чтобы увидеть, что нужно знать до неё и как себя проверить'},
+};
+const hashKey = location.hash.slice(1, 2);
+let trackId = new URLSearchParams(location.search).get('track');
+if (!TRACKS[trackId]) trackId = Object.keys(TRACKS).find(id => hashKey && TRACKS[id].keys.includes(hashKey));
+if (!trackId) { try { trackId = localStorage.getItem('learn-track'); } catch (e) {} }
+if (!TRACKS[trackId]) trackId = 'pm';
+const TRACK = TRACKS[trackId];
+try { localStorage.setItem('learn-track', trackId); } catch (e) {}
+document.title = TRACK.title;
+document.getElementById('mapTitle').textContent = TRACK.title;
+document.getElementById('mapSub').textContent = TRACK.sub;
+document.querySelectorAll('[data-track]').forEach(b => {
+  b.setAttribute('aria-pressed', b.dataset.track === trackId);
+  b.addEventListener('click', () => { if (b.dataset.track !== trackId) location.search = '?track=' + b.dataset.track; });
+});
+const DATA = await fetch(TRACK.file, {cache: 'no-cache'}).then(r => r.json());
 const STAGES = DATA.stages;
 // [id, тема, метка (s — собес, o — по желанию), что нужно знать до, что это, как проверить себя]
 const RAW = DATA.topics;
@@ -405,9 +437,9 @@ function drawEdges() {
 
 function available() {
   // предлагаем темы только текущего этапа и алгоритмы, чтобы не забегать вперёд
-  const main = ['b', 'o', 'c', 'd', 'w', 'p'];
-  const frontier = main.find(k => ORDER.some(id => T[id].stage === k && T[id].tag !== 'o' && st(id) !== 'self')) || 'p';
-  const allowed = new Set([...main.slice(0, main.indexOf(frontier) + 1), 'a']);
+  const main = STAGES.map(s => s.k).filter(k => !TRACK.parallel.includes(k));
+  const frontier = main.find(k => ORDER.some(id => T[id].stage === k && T[id].tag !== 'o' && st(id) !== 'self')) || main[main.length - 1];
+  const allowed = new Set([...main.slice(0, main.indexOf(frontier) + 1), ...TRACK.parallel]);
   return FLAT.filter(id => {
     const t = T[id];
     return allowed.has(t.stage) && t.tag !== 'o' && st(id) !== 'self' && t.deps.every(d => RANK[st(d)] >= 2);

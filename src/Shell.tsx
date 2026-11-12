@@ -1,7 +1,7 @@
-import { ArrowUpRight, CalendarDays, GraduationCap, House, LogOut, Mail, Moon, MoreHorizontal, NotebookPen, ShieldCheck, Sun, Wallet, X } from 'lucide-react'
+import { ArrowUpRight, CalendarDays, Dumbbell, GraduationCap, House, LogOut, Mail, Moon, MoreHorizontal, NotebookPen, ShieldCheck, Sun, Wallet, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-export type Section = 'today' | 'calendar' | 'notes' | 'learn' | 'security'
+export type Section = 'today' | 'calendar' | 'notes' | 'learn' | 'sport' | 'security'
 type Theme = 'light' | 'dark'
 
 const main: { id: Section; href: string; label: string; icon: ReactNode }[] = [
@@ -9,6 +9,7 @@ const main: { id: Section; href: string; label: string; icon: ReactNode }[] = [
   { id: 'calendar', href: '/calendar', label: 'Календарь', icon: <CalendarDays size={19} /> },
   { id: 'notes', href: '/notes', label: 'Заметки', icon: <NotebookPen size={19} /> },
   { id: 'learn', href: '/learn/', label: 'Учёба', icon: <GraduationCap size={19} /> },
+  { id: 'sport', href: '/sport', label: 'Спорт', icon: <Dumbbell size={19} /> },
 ]
 const services = [
   { href: 'https://fin.kirzhq.ru', label: 'Финансы', icon: <Wallet size={19} /> },

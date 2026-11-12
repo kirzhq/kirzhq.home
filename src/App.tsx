@@ -23,6 +23,7 @@ import { marked } from 'marked'
 import { lazy, Suspense, useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import CalendarPage from './CalendarPage'
 import Shell from './Shell'
+import SportPage from './SportPage'
 import TodayPage from './TodayPage'
 const NoteEditor = lazy(() => import('./NoteEditor'))
 const NoteGraph = lazy(() => import('./NoteGraph'))
@@ -83,13 +84,13 @@ function App() {
     localStorage.setItem('home-theme', theme)
   }, [theme])
   useEffect(() => {
-    const section = path.startsWith('/learn') ? 'Учёба' : path === '/calendar' ? 'Календарь' : path === '/security' ? 'Безопасность' : notesOpen ? 'Заметки' : 'Сегодня'
+    const section = path.startsWith('/learn') ? 'Учёба' : path === '/calendar' ? 'Календарь' : path === '/sport' ? 'Спорт' : path === '/security' ? 'Безопасность' : notesOpen ? 'Заметки' : 'Сегодня'
     document.title = `${section} · Мой дом`
   }, [path, notesOpen])
   // разделы переключаются без перезагрузки: данные и скрипты остаются в памяти
   useEffect(() => {
     const isAppRoute = (url: URL) => url.origin === window.location.origin && !url.pathname.startsWith('/learn/map')
-      && (['/', '/calendar', '/security'].includes(url.pathname) || url.pathname.startsWith('/notes') || url.pathname.startsWith('/learn'))
+      && (['/', '/calendar', '/sport', '/security'].includes(url.pathname) || url.pathname.startsWith('/notes') || url.pathname.startsWith('/learn'))
     const open = (url: URL) => {
       const note = Number(url.searchParams.get('note'))
       if (url.pathname.startsWith('/notes') && note) {
@@ -328,6 +329,9 @@ function App() {
   }
   if (path === '/calendar') {
     return <Shell active="calendar" fullBleed {...shell}><CalendarPage /></Shell>
+  }
+  if (path === '/sport') {
+    return <Shell active="sport" {...shell}><SportPage /></Shell>
   }
   if (path === '/security') {
     return <Shell active="security" {...shell}><SecurityPage /></Shell>

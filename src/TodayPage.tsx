@@ -43,6 +43,10 @@ function kindOf(summary = '') {
 
 const rub = (value: number | string) => new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(Number(value))
 const MONTHS_IN = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре']
+const MONTHS_OF = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
+const monthOf = (month: string) => MONTHS_OF[Number(month.slice(5, 7)) - 1] ?? 'месяц'
+// доходы минус расходы за месяц, со знаком
+const saldo = (summary: FinanceSummary) => { const value = Number(summary.income) - Number(summary.expenses); return `${value > 0 ? '+' : value < 0 ? '−' : ''}${rub(Math.abs(value))}` }
 const monthIn = (month: string) => MONTHS_IN[Number(month.slice(5, 7)) - 1] ?? 'этом месяце'
 
 function noteTitle(text: string) {
@@ -126,8 +130,8 @@ export default function TodayPage({ now, notes, notesLoading, notesError, onAddN
         </section>
         <div className="td-services">
           <a className="td-service" href="https://fin.kirzhq.ru" data-tone="fin"><span className="td-service-top"><Wallet size={18} />Финансы<ArrowUpRight size={15} /></span>{finance && finance.operations === 0 ? <span className="td-service-sub">В {monthIn(finance.month)} операций нет</span> : finance ? <>
-            <span className="td-service-big">−{rub(finance.expenses)}</span>
-            <span className="td-service-sub">расходы в {monthIn(finance.month)}{Number(finance.income) > 0 && ` · доходы +${rub(finance.income)}`}</span>
+            <span className="td-service-big">{saldo(finance)}</span>
+            <span className="td-service-sub">сальдо за {monthOf(finance.month)} · +{rub(finance.income)} / −{rub(finance.expenses)}</span>
           </> : <span className="td-service-sub">Расходы, доходы, долги и автомобиль</span>}</a>
           <a className="td-service" href="https://mail.kirzhq.ru" data-tone="mail"><span className="td-service-top"><Mail size={18} />Почта<ArrowUpRight size={15} /></span><span className="td-service-sub">Письма на личном домене через Mail.ru</span></a>
         </div>
